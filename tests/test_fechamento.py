@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 import pytest
 from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
@@ -21,8 +22,8 @@ def test_cria_fechamento_com_sucesso():
     fechamento = Fechamento(mes=10, ano=2026)
     assert fechamento.mes == 10
     assert fechamento.ano == 2026
-    assert fechamento.total_receitas == 0.0
-    assert fechamento.total_despesas == 0.0
+    assert fechamento.total_receitas == Decimal("0.0")
+    assert fechamento.total_despesas == Decimal("0.0")
 
 
 def test_fechamento_calcula_encargos_e_contas_atrasadas(conta):
@@ -54,7 +55,7 @@ def test_fechamento_calcula_encargos_e_contas_atrasadas(conta):
     fechamento.adicionar_lancamento(cr)
 
     assert len(fechamento.gastos_fixos) == 1
-    assert fechamento.total_encargos_gastos_fixos == 30.0
+    assert fechamento.total_encargos_gastos_fixos == Decimal("30.0")
     assert len(fechamento.contas_recorrentes) == 1
     assert fechamento.total_contas_atrasadas == 1
 
@@ -73,9 +74,9 @@ def test_fechamento_consolida_patrimonio_e_lucro_investimentos(conta):
     cdb.atualizar_rendimento(5120.0)
     fechamento.adicionar_lancamento(cdb)
 
-    assert fechamento.total_investimentos_aportados == 5000.0
-    assert fechamento.patrimonio_investido_total == 5120.0
-    assert fechamento.rendimento_total_acumulado == 120.0
+    assert fechamento.total_investimentos_aportados == Decimal("5000.0")
+    assert fechamento.patrimonio_investido_total == Decimal("5120.0")
+    assert fechamento.rendimento_total_acumulado == Decimal("120.0")
 
 
 def test_erro_adicionar_lancamento_de_outro_mes_ou_ano(conta):

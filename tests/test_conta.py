@@ -1,3 +1,4 @@
+from decimal import Decimal
 import pytest
 from financeiro.conta import CarteiraFisica, ContaBancaria
 
@@ -5,7 +6,7 @@ from financeiro.conta import CarteiraFisica, ContaBancaria
 def test_cria_carteira_fisica_com_sucesso():
     carteira = CarteiraFisica(nome="Bolso", saldo_inicial=50.0)
     assert carteira.nome == "Bolso"
-    assert carteira.saldo_atual == 50.0
+    assert carteira.saldo_atual == Decimal("50.0")
     assert carteira.permite_pagamento_eletronico is False
 
 
@@ -19,7 +20,7 @@ def test_cria_conta_bancaria_com_sucesso():
     )
     assert banco.nome == "Principal"
     assert banco.instituicao == "Nubank"
-    assert banco.saldo_atual == 1200.0
+    assert banco.saldo_atual == Decimal("1200.0")
     assert banco.agencia == "0001"
     assert banco.numero_conta == "12345-6"
     assert banco.permite_pagamento_eletronico is True
@@ -28,13 +29,13 @@ def test_cria_conta_bancaria_com_sucesso():
 def test_creditar_aumenta_saldo():
     carteira = CarteiraFisica(nome="Bolso", saldo_inicial=20.0)
     carteira.creditar(30.0)
-    assert carteira.saldo_atual == 50.0
+    assert carteira.saldo_atual == Decimal("50.0")
 
 
 def test_debitar_reduz_saldo():
     banco = ContaBancaria(nome="Inter", instituicao="Inter", saldo_inicial=100.0)
     banco.debitar(40.0)
-    assert banco.saldo_atual == 60.0
+    assert banco.saldo_atual == Decimal("60.0")
 
 
 def test_erro_debitar_saldo_insuficiente():
@@ -49,8 +50,8 @@ def test_transferencia_entre_contas_com_sucesso():
 
     origem.transferir(valor=100.0, destino=destino)
 
-    assert origem.saldo_atual == 400.0
-    assert destino.saldo_atual == 150.0
+    assert origem.saldo_atual == Decimal("400.0")
+    assert destino.saldo_atual == Decimal("150.0")
 
 
 def test_erro_transferir_para_si_mesma():
@@ -72,8 +73,8 @@ def test_erro_transferir_saldo_insuficiente_preserva_destino():
     with pytest.raises(ValueError, match="Saldo insuficiente"):
         origem.transferir(valor=50.0, destino=destino)
 
-    assert origem.saldo_atual == 30.0
-    assert destino.saldo_atual == 10.0
+    assert origem.saldo_atual == Decimal("30.0")
+    assert destino.saldo_atual == Decimal("10.0")
 
 
 def test_formatacao_saldo_brasileiro():

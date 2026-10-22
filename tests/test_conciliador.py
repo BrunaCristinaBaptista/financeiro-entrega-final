@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 import pytest
 from financeiro.categoria import Categoria
 from financeiro.conciliador import ConciliadorBancario, ItemExtrato
@@ -73,11 +74,11 @@ def test_gerar_lancamento_sugerido_para_despesa_e_receita(conta_nubank, categori
     receita_sugerida = conciliador.gerar_lancamento_sugerido(item_entrada, categoria_padrao=cat_pendente)
 
     assert isinstance(despesa_sugerida, Despesa)
-    assert despesa_sugerida.valor == 45.0
+    assert despesa_sugerida.valor == Decimal("45.0")
     assert despesa_sugerida.categoria == cat_pendente
 
     assert isinstance(receita_sugerida, Receita)
-    assert receita_sugerida.valor == 150.0
+    assert receita_sugerida.valor == Decimal("150.0")
     assert receita_sugerida.categoria == cat_pendente
 
 

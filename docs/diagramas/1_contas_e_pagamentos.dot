@@ -1,0 +1,31 @@
+digraph "1. Contas e formas de pagamento" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="1. Contas e formas de pagamento",
+           bgcolor="white", pad=0.3, nodesep=0.45, ranksep=0.7, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "Conta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B><I>Conta</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ saldo_atual: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ creditar(valor)&#160;&#160;<BR ALIGN="LEFT"/>+ debitar(valor)&#160;&#160;<BR ALIGN="LEFT"/>+ transferir(valor, destino)&#160;&#160;<BR ALIGN="LEFT"/>+ permite_pagamento_eletronico: bool&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CarteiraFisica" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B>CarteiraFisica</B></TD></TR></TABLE>>];
+    "ContaBancaria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B>ContaBancaria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ instituicao: str&#160;&#160;<BR ALIGN="LEFT"/>+ agencia: str&#160;&#160;<BR ALIGN="LEFT"/>+ numero_conta: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CarteiraFisica" -> "Conta" [arrowhead=empty, arrowsize=1.1];
+    "ContaBancaria" -> "Conta" [arrowhead=empty, arrowsize=1.1];
+    "FormaPagamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><FONT POINT-SIZE="9">«strategy»</FONT><BR/><B><I>FormaPagamento</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ descricao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ validar_conta(conta)&#160;&#160;<BR ALIGN="LEFT"/>+ processar(conta, valor, data)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Dinheiro" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Dinheiro</B></TD></TR></TABLE>>];
+    "Pix" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Pix</B></TD></TR></TABLE>>];
+    "CartaoDebito" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>CartaoDebito</B></TD></TR></TABLE>>];
+    "Transferencia" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Transferencia</B></TD></TR></TABLE>>];
+    "CartaoCredito" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>CartaoCredito</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ processar(conta, valor, data)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Dinheiro" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "Pix" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "CartaoDebito" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "Transferencia" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "CartaoCredito" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "Cartao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Cartao</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ limite: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ dia_fechamento: int&#160;&#160;<BR ALIGN="LEFT"/>+ limite_disponivel: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ registrar_compra(valor, data): Fatura&#160;&#160;<BR ALIGN="LEFT"/>+ fatura(mes, ano): Fatura&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Fatura" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Fatura</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ mes: int&#160;&#160;<BR ALIGN="LEFT"/>+ ano: int&#160;&#160;<BR ALIGN="LEFT"/>+ total: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ paga: bool&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ pagar(data)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CartaoCredito" -> "Cartao" [arrowhead=vee, headlabel="1", label=""];
+    "CartaoCredito" -> "Fatura" [arrowhead=vee, headlabel="0..1", label="fatura da compra"];
+    "Cartao" -> "Fatura" [dir=both, arrowtail=diamond, arrowhead=none, headlabel="*", label=""];
+    "Cartao" -> "ContaBancaria" [arrowhead=vee, headlabel="1", label="conta_pagamento"];
+    "FormaPagamento" -> "Conta" [arrowhead=vee, style=dashed, label="valida / debita"];
+
+}

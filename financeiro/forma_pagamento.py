@@ -1,8 +1,21 @@
 from abc import ABC, abstractmethod
+from datetime import date
+from typing import Optional
+from financeiro.cartao import Cartao, Fatura
 from financeiro.conta import CarteiraFisica, Conta, ContaBancaria
+from financeiro.moeda import Numero
 
 
 class FormaPagamento(ABC):
+    """Estratégia de pagamento: decide de onde o dinheiro sai.
+
+    Cada forma responde a duas perguntas:
+      - validar_conta: de qual tipo de conta ela pode sair;
+      - processar: o que acontece com o dinheiro no momento da despesa.
+
+    A Despesa não conhece nenhuma forma concreta: ela só chama processar().
+    """
+
     @property
     @abstractmethod
     def descricao(self) -> str:
@@ -12,10 +25,18 @@ class FormaPagamento(ABC):
     def validar_conta(self, conta: Conta) -> None:
         pass
 
+    def processar(self, conta: Conta, valor: Numero, data: date) -> None:
+        """Comportamento padrão (à vista): o valor sai do saldo na hora."""
+        conta.debitar(valor)
+
     def __eq__(self, outro: object) -> bool:
+        # Vale para formas sem estado (Pix, Dinheiro...). O cartão de crédito sobrescreve.
         if not isinstance(outro, FormaPagamento):
             return False
         return self.__class__ is outro.__class__
+
+    def __hash__(self) -> int:
+        return hash(self.__class__)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}()"
@@ -69,3 +90,36 @@ class Transferencia(FormaPagamento):
             raise ValueError(
                 f"A conta '{conta.nome}' não permite transferências eletrônicas bancárias."
             )
+
+
+class CartaoCredito(FormaPagamento):
+    """Compra no crédito: não mexe no saldo, consome o limite e entra na fatura do cartão."""
+
+    def __init__(self, cartao: Cartao) -> None:
+        if not isinstance(cartao, Cartao):
+            raise TypeError("CartaoCredito exige uma instância de Cartao.")
+        self.cartao = cartao
+        self.fatura: Optional[Fatura] = None
+
+    @property
+    def descricao(self) -> str:
+        return f"Cartão de Crédito ({self.cartao.nome})"
+
+    def validar_conta(self, conta: Conta) -> None:
+        if conta is not self.cartao.conta_pagamento:
+            raise ValueError(
+                f"A compra no cartão '{self.cartao.nome}' deve ser lançada na conta "
+                f"'{self.cartao.conta_pagamento.nome}', que paga a fatura."
+            )
+
+    def processar(self, conta: Conta, valor: Numero, data: date) -> None:
+        self.fatura = self.cartao.registrar_compra(valor, data)
+
+    def __eq__(self, outro: object) -> bool:
+        return isinstance(outro, CartaoCredito) and outro.cartao is self.cartao
+
+    def __hash__(self) -> int:
+        return id(self.cartao)
+
+    def __repr__(self) -> str:
+        return f"CartaoCredito({self.cartao.nome!r})"

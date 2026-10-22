@@ -1,9 +1,11 @@
 from datetime import date
+from decimal import Decimal
 import pytest
 from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
 from financeiro.estabelecimento import Estabelecimento
 from financeiro.forma_pagamento import Pix
+from financeiro.rendimento import RendimentoPosfixado
 from financeiro.lancamento import (
     ContaRecorrente,
     Despesa,
@@ -42,7 +44,7 @@ def test_cria_despesa_debita_saldo_e_aplica_sinal_negativo(conta_banco, cat_alim
         forma_pagamento=Pix(),
         categoria=cat_alimentacao,
     )
-    assert conta_banco.saldo_atual == 9950.0
+    assert conta_banco.saldo_atual == Decimal("9950.0")
     assert desp.valor_formatado == "- R$ 50,00"
 
 
@@ -54,7 +56,7 @@ def test_cria_receita_credita_saldo_e_aplica_sinal_positivo(conta_banco):
         conta=conta_banco,
         categoria=cat_salario,
     )
-    assert conta_banco.saldo_atual == 13500.0
+    assert conta_banco.saldo_atual == Decimal("13500.0")
     assert rec.valor_formatado == "+ R$ 3.500,00"
 
 
@@ -70,8 +72,8 @@ def test_cria_gasto_fixo_com_diferenca_de_encargos(conta_banco, cat_moradia):
         categoria=cat_moradia,
     )
     assert gasto.indicador_parcela == "12/360"
-    assert gasto.diferenca_encargos == 25.50
-    assert conta_banco.saldo_atual == 8474.50
+    assert gasto.diferenca_encargos == Decimal("25.50")
+    assert conta_banco.saldo_atual == Decimal("8474.50")
 
 
 def test_erro_parcela_maior_que_total(conta_banco, cat_moradia):
@@ -101,7 +103,7 @@ def test_cria_conta_recorrente_e_detecta_atraso(conta_banco, cat_moradia):
     )
     assert fatura.competencia_formatada == "09/2026"
     assert fatura.pago_com_atraso is True
-    assert conta_banco.saldo_atual == 9784.70
+    assert conta_banco.saldo_atual == Decimal("9784.70")
 
 
 def test_investimento_debita_conta_e_atualiza_rendimento(conta_banco):
@@ -112,13 +114,13 @@ def test_investimento_debita_conta_e_atualiza_rendimento(conta_banco):
         conta=conta_banco,
         categoria=cat_invest,
         produto="CDB Banco Master",
-        indexador="110% CDI",
+        estrategia_rendimento=RendimentoPosfixado(Decimal("1.10"), []),
     )
-    assert conta_banco.saldo_atual == 5000.0
-    assert cdb.rendimento_total == 0.0
+    assert conta_banco.saldo_atual == Decimal("5000.0")
+    assert cdb.rendimento_total == Decimal("0.0")
 
     cdb.atualizar_rendimento(5350.0)
-    assert cdb.saldo_atualizado == 5350.0
-    assert cdb.rendimento_total == 350.0
-    assert cdb.rentabilidade_percentual == 7.0
+    assert cdb.saldo_atualizado == Decimal("5350.0")
+    assert cdb.rendimento_total == Decimal("350.0")
+    assert cdb.rentabilidade_percentual == Decimal("7.0")
     

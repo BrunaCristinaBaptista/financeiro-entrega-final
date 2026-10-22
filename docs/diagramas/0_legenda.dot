@@ -1,0 +1,46 @@
+digraph Legenda {
+    graph [rankdir=TB, fontname="Helvetica", bgcolor="white", pad=0.25, nodesep=0.3, ranksep=0.18, label="Legenda", labelloc=t, fontsize=14];
+    node [fontname="Helvetica", fontsize=10];
+    edge [color="#455A64"];
+    "a0" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "b0" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "t0" [shape=plaintext, label=<<B>Herança</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="9" COLOR="#546E7A">filha → mãe</FONT><BR ALIGN="LEFT"/>>];
+    { rank=same; "a0"; "b0"; "t0"; }
+    "a0" -> "b0" [arrowhead=empty, arrowsize=1.1, minlen=3];
+    "b0" -> "t0" [style=invis];
+    "a1" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "b1" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "t1" [shape=plaintext, label=<<B>Implementa interface</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="9" COLOR="#546E7A">classe → interface</FONT><BR ALIGN="LEFT"/>>];
+    { rank=same; "a1"; "b1"; "t1"; }
+    "a1" -> "b1" [arrowhead=empty, style=dashed, arrowsize=1.1, minlen=3];
+    "b1" -> "t1" [style=invis];
+    "a0" -> "a1" [style=invis];
+    "a2" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "b2" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "t2" [shape=plaintext, label=<<B>Composição</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="9" COLOR="#546E7A">◆ no todo; a parte não existe sem ele</FONT><BR ALIGN="LEFT"/>>];
+    { rank=same; "a2"; "b2"; "t2"; }
+    "a2" -> "b2" [dir=both, arrowtail=diamond, arrowhead=none, minlen=3];
+    "b2" -> "t2" [style=invis];
+    "a1" -> "a2" [style=invis];
+    "a3" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "b3" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "t3" [shape=plaintext, label=<<B>Agregação</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="9" COLOR="#546E7A">◇ no todo; a parte existe sozinha</FONT><BR ALIGN="LEFT"/>>];
+    { rank=same; "a3"; "b3"; "t3"; }
+    "a3" -> "b3" [dir=both, arrowtail=odiamond, arrowhead=none, minlen=3];
+    "b3" -> "t3" [style=invis];
+    "a2" -> "a3" [style=invis];
+    "a4" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "b4" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "t4" [shape=plaintext, label=<<B>Associação</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="9" COLOR="#546E7A">guarda uma referência</FONT><BR ALIGN="LEFT"/>>];
+    { rank=same; "a4"; "b4"; "t4"; }
+    "a4" -> "b4" [arrowhead=vee, minlen=3];
+    "b4" -> "t4" [style=invis];
+    "a3" -> "a4" [style=invis];
+    "a5" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "b5" [shape=box, style="rounded", width=0.35, height=0.25, label="", color="#90A4AE"];
+    "t5" [shape=plaintext, label=<<B>Dependência</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="9" COLOR="#546E7A">usa só durante o método (parâmetro)</FONT><BR ALIGN="LEFT"/>>];
+    { rank=same; "a5"; "b5"; "t5"; }
+    "a5" -> "b5" [arrowhead=vee, style=dashed, minlen=3];
+    "b5" -> "t5" [style=invis];
+    "a4" -> "a5" [style=invis];
+}

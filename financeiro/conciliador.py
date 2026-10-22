@@ -1,11 +1,13 @@
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from enum import Enum
 from typing import Dict, List, Optional
 from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
 from financeiro.forma_pagamento import Transferencia
 from financeiro.lancamento import Despesa, Lancamento, Receita
+from financeiro.moeda import Numero, dinheiro
 
 
 class StatusConciliacao(Enum):
@@ -18,13 +20,15 @@ class StatusConciliacao(Enum):
 class ItemExtrato:
     id_transacao: str
     data: date
-    valor: float
+    valor: Numero
     descricao_bruta: str
 
     def __post_init__(self) -> None:
+        # dataclass congelada: a conversão para Decimal precisa do object.__setattr__
+        object.__setattr__(self, "valor", dinheiro(self.valor))
         if not self.id_transacao or not self.id_transacao.strip():
             raise ValueError("O identificador da transação bancária é obrigatório.")
-        if self.valor == 0.0:
+        if self.valor == 0:
             raise ValueError("O valor da movimentação do extrato não pode ser zero.")
 
 
@@ -58,7 +62,7 @@ class ConciliadorBancario:
             par_encontrado: Optional[Lancamento] = None
 
             for lanc in lancamentos_disponiveis:
-                mesmo_valor = abs(lanc.valor - abs(item.valor)) < 0.001
+                mesmo_valor = lanc.valor == abs(item.valor)
                 mesma_data = lanc.data == item.data
                 mesmo_tipo = (isinstance(lanc, Receita) and item.valor > 0) or (
                     isinstance(lanc, Despesa) and item.valor < 0

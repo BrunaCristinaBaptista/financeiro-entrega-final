@@ -1,0 +1,32 @@
+digraph "2. Lançamentos e cadastros" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="2. Lançamentos e cadastros",
+           bgcolor="white", pad=0.3, nodesep=0.45, ranksep=0.7, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "Lancamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B><I>Lancamento</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ valor: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ data: date&#160;&#160;<BR ALIGN="LEFT"/>+ observacao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5"># _processar_saldo()&#160;&#160;<BR ALIGN="LEFT"/>+ sinal: str&#160;&#160;<BR ALIGN="LEFT"/>+ valor_formatado: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Receita" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>Receita</B></TD></TR></TABLE>>];
+    "Despesa" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>Despesa</B></TD></TR></TABLE>>];
+    "Investimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>Investimento</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ produto: str&#160;&#160;<BR ALIGN="LEFT"/>+ data_vencimento: date&#160;&#160;<BR ALIGN="LEFT"/>+ saldo_atualizado: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ saldo_em(data): Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ atualizar_rendimento_ate(data)&#160;&#160;<BR ALIGN="LEFT"/>+ ganho_real(correcao, data): Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "GastoFixo" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>GastoFixo</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ valor_esperado: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ numero_parcela: int&#160;&#160;<BR ALIGN="LEFT"/>+ total_parcelas: int&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ diferenca_encargos: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ContaRecorrente" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>ContaRecorrente</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ data_vencimento: date&#160;&#160;<BR ALIGN="LEFT"/>+ mes_competencia: int&#160;&#160;<BR ALIGN="LEFT"/>+ ano_competencia: int&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ pago_com_atraso: bool&#160;&#160;<BR ALIGN="LEFT"/>+ calcular_juros_atraso(estrategia, taxa)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Receita" -> "Lancamento" [arrowhead=empty, arrowsize=1.1];
+    "Despesa" -> "Lancamento" [arrowhead=empty, arrowsize=1.1];
+    "Investimento" -> "Lancamento" [arrowhead=empty, arrowsize=1.1];
+    "GastoFixo" -> "Despesa" [arrowhead=empty, arrowsize=1.1];
+    "ContaRecorrente" -> "Despesa" [arrowhead=empty, arrowsize=1.1];
+    "Categoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#F1E6FA" CELLPADDING="5"><B>Categoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ descricao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar(nome)  «static»&#160;&#160;<BR ALIGN="LEFT"/>+ criar_ou_obter(nome)  «static»&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Estabelecimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#F1E6FA" CELLPADDING="5"><B>Estabelecimento</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ cnpj: str&#160;&#160;<BR ALIGN="LEFT"/>+ telefone: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Endereco" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#F1E6FA" CELLPADDING="5"><B>Endereco</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ logradouro, numero, bairro&#160;&#160;<BR ALIGN="LEFT"/>+ cidade, estado, cep&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ formatado: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Estabelecimento" -> "Endereco" [dir=both, arrowtail=diamond, arrowhead=none, headlabel="0..1", label=""];
+    "Estabelecimento" -> "Categoria" [arrowhead=vee, headlabel="0..1", label="categoria_padrao"];
+    "Conta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B>Conta</B></TD></TR></TABLE>>];
+    "FormaPagamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><FONT POINT-SIZE="9">«strategy»</FONT><BR/><B><I>FormaPagamento</I></B></TD></TR></TABLE>>];
+    "EstrategiaRendimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><FONT POINT-SIZE="9">«strategy»</FONT><BR/><B>EstrategiaRendimento</B></TD></TR></TABLE>>];
+    "Lancamento" -> "Conta" [arrowhead=vee, headlabel="1", label=""];
+    "Lancamento" -> "Categoria" [arrowhead=vee, headlabel="1", label=""];
+    "Despesa" -> "FormaPagamento" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label=""];
+    "Despesa" -> "Estabelecimento" [arrowhead=vee, headlabel="0..1", label=""];
+    "Investimento" -> "EstrategiaRendimento" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label=""];
+
+}

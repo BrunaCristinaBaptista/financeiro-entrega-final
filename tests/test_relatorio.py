@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 import pytest
 from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
@@ -6,6 +7,7 @@ from financeiro.fechamento import Fechamento
 from financeiro.forma_pagamento import Pix
 from financeiro.lancamento import ContaRecorrente, GastoFixo, Investimento, Receita
 from financeiro.relatorio import RelatorioExtrato
+from financeiro.rendimento import RendimentoPosfixado
 
 
 @pytest.fixture(autouse=True)
@@ -60,9 +62,9 @@ def test_relatorio_dados_graficos_perfil_despesas_e_carteira(conta):
     relatorio = RelatorioExtrato(fechamento=fechamento)
     dados = relatorio.dados_graficos()
 
-    assert dados["perfil_despesas"]["valores"] == [1000.0, 200.0, 0.0]
+    assert dados["perfil_despesas"]["valores"] == [Decimal("1000.00"), Decimal("200.00"), Decimal("0.00")]
     assert dados["carteira_investimentos"]["labels"] == ["Tesouro Selic"]
-    assert dados["carteira_investimentos"]["aportado"] == [3000.0]
+    assert dados["carteira_investimentos"]["aportado"] == [Decimal("3000.00")]
 
 
 def test_extrato_texto_contem_detalhes_especializados(conta):
@@ -103,7 +105,7 @@ def test_extrato_texto_contem_detalhes_especializados(conta):
         conta=conta,
         categoria=cat_invest,
         produto="LCI Caixa",
-        indexador="95% CDI",
+        estrategia_rendimento=RendimentoPosfixado(Decimal("0.95"), []),
     )
     inv.atualizar_rendimento(2050.0)
     fechamento.adicionar_lancamento(inv)
@@ -116,4 +118,4 @@ def test_extrato_texto_contem_detalhes_especializados(conta):
     assert "Comp. 09/2026" in texto
     assert "[PAGO COM ATRASO]" in texto
     assert "LCI Caixa (95% CDI)" in texto
-    assert "Rendimento: R$ 50,00 (2.5%)" in texto
+    assert "Rendimento: R$ 50,00 (2,50%)" in texto

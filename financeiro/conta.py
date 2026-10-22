@@ -1,30 +1,35 @@
 from abc import ABC, abstractmethod
+from decimal import Decimal
 from typing import Optional
+
+from financeiro.moeda import ZERO, Numero, dinheiro, formatar_brl
 
 
 class Conta(ABC):
-    def __init__(self, nome: str, saldo_inicial: float = 0.0) -> None:
+    def __init__(self, nome: str, saldo_inicial: Numero = ZERO) -> None:
         if not nome or not nome.strip():
             raise ValueError("O nome da conta não pode ser vazio.")
 
         self.nome = nome.strip()
-        self.saldo_atual = float(saldo_inicial)
+        self.saldo_atual: Decimal = dinheiro(saldo_inicial)
 
-    def creditar(self, valor: float) -> None:
+    def creditar(self, valor: Numero) -> None:
+        valor = dinheiro(valor)
         if valor <= 0:
             raise ValueError("O valor para crédito deve ser maior que zero.")
-        self.saldo_atual += float(valor)
+        self.saldo_atual += valor
 
-    def debitar(self, valor: float) -> None:
+    def debitar(self, valor: Numero) -> None:
+        valor = dinheiro(valor)
         if valor <= 0:
             raise ValueError("O valor para débito deve ser maior que zero.")
         if valor > self.saldo_atual:
             raise ValueError(
                 f"Saldo insuficiente na conta '{self.nome}'. Saldo disponível: {self.saldo_formatado}."
             )
-        self.saldo_atual -= float(valor)
+        self.saldo_atual -= valor
 
-    def transferir(self, valor: float, destino: "Conta") -> None:
+    def transferir(self, valor: Numero, destino: "Conta") -> None:
         if not isinstance(destino, Conta):
             raise TypeError("A conta de destino deve ser uma instância válida de Conta.")
         if destino is self:
@@ -40,9 +45,7 @@ class Conta(ABC):
 
     @property
     def saldo_formatado(self) -> str:
-        texto = f"{self.saldo_atual:,.2f}"
-        texto_br = texto.replace(",", "X").replace(".", ",").replace("X", ".")
-        return f"R$ {texto_br}"
+        return formatar_brl(self.saldo_atual)
 
 
 class CarteiraFisica(Conta):
@@ -56,7 +59,7 @@ class ContaBancaria(Conta):
         self,
         nome: str,
         instituicao: str,
-        saldo_inicial: float = 0.0,
+        saldo_inicial: Numero = ZERO,
         agencia: Optional[str] = None,
         numero_conta: Optional[str] = None,) -> None:
         super().__init__(nome=nome, saldo_inicial=saldo_inicial)
