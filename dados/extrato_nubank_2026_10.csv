@@ -1,0 +1,10 @@
+Data,Valor,Identificador,Descrição
+01/10/2026,3500.00,6a1f0c2e-01,Transferência recebida - Empresa Exemplo Ltda
+03/10/2026,-1200.00,6a1f0c2e-02,Transferência enviada pelo Pix - Imobiliária Lar
+05/10/2026,-215.30,6a1f0c2e-03,Pagamento de boleto efetuado - Companhia de Energia
+08/10/2026,-89.90,6a1f0c2e-04,Compra no débito - Mercado Bom Preço
+10/10/2026,-500.00,6a1f0c2e-05,Aplicação RDB
+12/10/2026,-45.00,6a1f0c2e-06,Transferência enviada pelo Pix - Farmácia Central
+15/10/2026,-320.00,6a1f0c2e-07,Pagamento de fatura
+21/10/2026,150.00,6a1f0c2e-08,Transferência recebida pelo Pix - Cliente Freela
+28/10/2026,-12.90,6a1f0c2e-09,Tarifa de serviço

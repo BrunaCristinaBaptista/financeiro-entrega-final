@@ -23,6 +23,11 @@ class Fechamento:
         self.ano = ano
         self._lancamentos: List[Lancamento] = []
 
+    @property
+    def lancamentos(self) -> List[Lancamento]:
+        """Cópia da lista: quem consulta não consegue alterar o fechamento por fora."""
+        return list(self._lancamentos)
+
     def adicionar_lancamento(self, lancamento: Lancamento) -> None:
         if not isinstance(lancamento, Lancamento):
             raise TypeError("O item adicionado deve ser uma instância válida de Lancamento.")

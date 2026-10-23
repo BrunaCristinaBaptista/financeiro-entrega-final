@@ -3,7 +3,6 @@ from decimal import Decimal
 import pytest
 from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
-from financeiro.estabelecimento import Estabelecimento
 from financeiro.forma_pagamento import Pix
 from financeiro.rendimento import RendimentoPosfixado
 from financeiro.lancamento import (
@@ -11,7 +10,6 @@ from financeiro.lancamento import (
     Despesa,
     GastoFixo,
     Investimento,
-    Lancamento,
     Receita,
 )
 

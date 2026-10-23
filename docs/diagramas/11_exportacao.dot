@@ -1,0 +1,26 @@
+digraph "11. Exportação do relatório (Factory Method)" {
+    graph [rankdir=RL, fontname="Helvetica", fontsize=16, labelloc=t, label="11. Exportação do relatório (Factory Method)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , ranksep=0.3, nodesep=0.2];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "ExportadorRelatorio" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B><I>ExportadorRelatorio</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ gerar(relatorio)&#160;&#160;<BR ALIGN="LEFT"/>+ exportar(relatorio, pasta)&#160;&#160;<BR ALIGN="LEFT"/>+ criar_documento()  «abstract»&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Documento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B><I>Documento</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ extensao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ adicionar_titulo()&#160;&#160;<BR ALIGN="LEFT"/>+ adicionar_tabela()&#160;&#160;<BR ALIGN="LEFT"/>+ conteudo()&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ExportadorCSV" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B>ExportadorCSV</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar_documento()&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ExportadorHTML" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B>ExportadorHTML</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar_documento()&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ExportadorMarkdown" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B>ExportadorMarkdown</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar_documento()&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "DocumentoCSV" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B>DocumentoCSV</B></TD></TR></TABLE>>];
+    "DocumentoHTML" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B>DocumentoHTML</B></TD></TR></TABLE>>];
+    "DocumentoMarkdown" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF3E0" CELLPADDING="5"><B>DocumentoMarkdown</B></TD></TR></TABLE>>];
+    "ExportadorCSV" -> "ExportadorRelatorio" [arrowhead=empty, arrowsize=1.1];
+    "ExportadorHTML" -> "ExportadorRelatorio" [arrowhead=empty, arrowsize=1.1];
+    "ExportadorMarkdown" -> "ExportadorRelatorio" [arrowhead=empty, arrowsize=1.1];
+    "DocumentoCSV" -> "ExportadorCSV" [dir=back, arrowtail=vee, style=dashed, label="cria"];
+    "DocumentoHTML" -> "ExportadorHTML" [dir=back, arrowtail=vee, style=dashed, label="cria"];
+    "DocumentoMarkdown" -> "ExportadorMarkdown" [dir=back, arrowtail=vee, style=dashed, label="cria"];
+    "Documento" -> "DocumentoCSV" [dir=back, arrowtail=empty, arrowsize=1.1];
+    "Documento" -> "DocumentoHTML" [dir=back, arrowtail=empty, arrowsize=1.1];
+    "Documento" -> "DocumentoMarkdown" [dir=back, arrowtail=empty, arrowsize=1.1];
+    { rank=same; "ExportadorCSV"; }
+
+}

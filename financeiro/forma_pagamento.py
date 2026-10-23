@@ -29,6 +29,10 @@ class FormaPagamento(ABC):
         """Comportamento padrão (à vista): o valor sai do saldo na hora."""
         conta.debitar(valor)
 
+    def data_movimento_bancario(self, data_lancamento: date) -> Optional[date]:
+        """Padrão: a saída aparece no extrato do banco no mesmo dia do lançamento."""
+        return data_lancamento
+
     def __eq__(self, outro: object) -> bool:
         # Vale para formas sem estado (Pix, Dinheiro...). O cartão de crédito sobrescreve.
         if not isinstance(outro, FormaPagamento):
@@ -53,6 +57,9 @@ class Dinheiro(FormaPagamento):
                 f"Pagamentos em dinheiro vivo exigem uma Carteira Física como origem, "
                 f"mas foi informada a conta '{conta.nome}'."
             )
+
+    def data_movimento_bancario(self, data_lancamento: date) -> Optional[date]:
+        return None  # dinheiro vivo nunca aparece em extrato bancário
 
 
 class Pix(FormaPagamento):
@@ -114,6 +121,10 @@ class CartaoCredito(FormaPagamento):
 
     def processar(self, conta: Conta, valor: float | Decimal, data: date) -> None:
         self.fatura = self.cartao.registrar_compra(valor, data)
+
+    def data_movimento_bancario(self, data_lancamento: date) -> Optional[date]:
+        # A compra no crédito não aparece no extrato da conta: quem aparece é a fatura paga.
+        return None
 
     def __eq__(self, outro: object) -> bool:
         return isinstance(outro, CartaoCredito) and outro.cartao is self.cartao

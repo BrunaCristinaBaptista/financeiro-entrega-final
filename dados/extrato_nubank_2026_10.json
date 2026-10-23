@@ -1,0 +1,58 @@
+{
+  "transacoes": [
+    {
+      "Data": "01/10/2026",
+      "Valor": "3500.00",
+      "Identificador": "6a1f0c2e-01",
+      "Descrição": "Transferência recebida - Empresa Exemplo Ltda"
+    },
+    {
+      "Data": "03/10/2026",
+      "Valor": "-1200.00",
+      "Identificador": "6a1f0c2e-02",
+      "Descrição": "Transferência enviada pelo Pix - Imobiliária Lar"
+    },
+    {
+      "Data": "05/10/2026",
+      "Valor": "-215.30",
+      "Identificador": "6a1f0c2e-03",
+      "Descrição": "Pagamento de boleto efetuado - Companhia de Energia"
+    },
+    {
+      "Data": "08/10/2026",
+      "Valor": "-89.90",
+      "Identificador": "6a1f0c2e-04",
+      "Descrição": "Compra no débito - Mercado Bom Preço"
+    },
+    {
+      "Data": "10/10/2026",
+      "Valor": "-500.00",
+      "Identificador": "6a1f0c2e-05",
+      "Descrição": "Aplicação RDB"
+    },
+    {
+      "Data": "12/10/2026",
+      "Valor": "-45.00",
+      "Identificador": "6a1f0c2e-06",
+      "Descrição": "Transferência enviada pelo Pix - Farmácia Central"
+    },
+    {
+      "Data": "15/10/2026",
+      "Valor": "-320.00",
+      "Identificador": "6a1f0c2e-07",
+      "Descrição": "Pagamento de fatura"
+    },
+    {
+      "Data": "21/10/2026",
+      "Valor": "150.00",
+      "Identificador": "6a1f0c2e-08",
+      "Descrição": "Transferência recebida pelo Pix - Cliente Freela"
+    },
+    {
+      "Data": "28/10/2026",
+      "Valor": "-12.90",
+      "Identificador": "6a1f0c2e-09",
+      "Descrição": "Tarifa de serviço"
+    }
+  ]
+}

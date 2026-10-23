@@ -1,19 +1,30 @@
 # Sistema de Gestão Financeira Pessoal (POO II)
 
-## Entrega 2 — Padrão Strategy (DATA_DA_ENTREGA)
+## Entrega 3 — Criando objetos: Factory e Injeção de Dependências (DATA_DA_ENTREGA)
 
-Nesta entrega o padrão **Strategy** foi aplicado quatro vezes no domínio financeiro:
+Nesta entrega o sistema passou a **ler extratos bancários** em vários formatos, **importá-los** de bancos diferentes, **conciliá-los** com os lançamentos e **exportar o relatório** do mês. Cada parte usa o padrão de criação adequado ao tipo de decisão:
 
-| Estratégia | Interface | Implementações | Onde é usada |
+| O que é criado | Quem decide | Padrão | Por quê |
 |---|---|---|---|
-| Rendimento | `EstrategiaRendimento` | `SemRendimento`, `RendimentoPoupanca`, `RendimentoPrefixado`, `RendimentoPosfixado` | atributo do `Investimento` |
-| Juros | `EstrategiaJuros` | `JurosSimples`, `JurosCompostos` | parâmetro de `ContaRecorrente.calcular_juros_atraso()` e composição dentro do rendimento |
-| Correção monetária | `CorrecaoMonetaria` | `CorrecaoIndiceAcumulado` (IPCA, INPC), `CorrecaoSelic` | parâmetro de `Investimento.ganho_real()` |
-| Forma de pagamento | `FormaPagamento` | `Dinheiro`, `Pix`, `CartaoDebito`, `Transferencia`, `CartaoCredito` | atributo da `Despesa` |
+| Leitor de arquivo (`LeitorCSV`, `LeitorJSON`, `LeitorOFX`) | `CriadorLeitor`, pela extensão do arquivo | **Simple Factory** | A decisão é um dado simples (a extensão) |
+| Importador (`ImportadorNubank`, `ImportadorBancoDoBrasil`) | `CriadorImportador`, pelo banco (`Banco`) | **Simple Factory** | A decisão é um dado simples (o banco da conta) |
+| Documento do relatório (`DocumentoCSV`, `DocumentoHTML`, `DocumentoMarkdown`) | Cada `ExportadorRelatorio` concreto, em `criar_documento()` | **Factory Method** | Quem cria é uma família de classes; cada formato monta o documento de um jeito diferente |
+| O grafo inteiro de objetos | `montar_aplicacao()`, em `financeiro/app.py` | **Injeção de Dependências** + raiz de composição | O `ServicoImportacao` recebe tudo pronto e não conhece as classes concretas |
 
-Todos os valores em dinheiro voltaram a ser `Decimal` (como na Entrega 1), em vez de `float`. Cada classe converte o valor recebido com `Decimal(str(valor))`; a conversão passa pelo texto do número para não herdar o erro de representação do `float`.
+A **conciliação bancária** foi revista, como planejado na entrega anterior: agora ela confere os dois lados (o que está no banco e não foi lançado, e o que foi lançado e não aconteceu no banco), devolve um `ResultadoConciliacao` em vez de um dicionário, aceita uma tolerância de dias e trata corretamente compras no crédito (que não aparecem no extrato) e faturas pagas (que aparecem).
 
-Também foram criados o **cartão de crédito** (`Cartao`) e a **fatura** (`Fatura`), com limite acumulado e fechamento mensal. A conciliação bancária continua como estava e será revista na Entrega 3, junto com a leitura e importação de extratos.
+As estratégias da Entrega 2 (rendimento, juros, correção monetária e forma de pagamento) e os valores em `Decimal` continuam iguais.
+
+### Como executar a demonstração
+
+A pasta `dados/` tem extratos de exemplo (fictícios) de outubro/2026: Nubank em CSV e JSON, e Banco do Brasil em OFX. A demonstração monta um mês de lançamentos, concilia com o extrato do Nubank e grava o relatório em `saida/`:
+
+```bash
+python -m financeiro.app          # relatório em HTML
+python -m financeiro.app md       # ou csv
+```
+
+O resultado esperado: 7 movimentos conciliados (inclusive a fatura de setembro paga em outubro e um Pix que compensou um dia depois), 2 movimentos que estão no extrato e não foram lançados (farmácia e tarifa) e 1 lançamento que não apareceu no banco (uma venda ainda não paga).
 
 **Mapeamento Semântico dos Relacionamentos**
 
@@ -27,6 +38,11 @@ Também foram criados o **cartão de crédito** (`Cartao`) e a **fatura** (`Fatu
 - **Associação (`CartaoCredito` → `Cartao` → `ContaBancaria`):** A compra no crédito aponta para o cartão, que aponta para a conta que paga a fatura.
 - **Dependência (`FormaPagamento` ⇢ `Conta`):** A estratégia de pagamento recebe a `Conta` em `validar_conta(conta)` e `processar(...)`, sem reter referência.
 - **Dependência (`ContaRecorrente` ⇢ `EstrategiaJuros`, `Investimento` ⇢ `CorrecaoMonetaria`):** Recebem a estratégia por parâmetro, apenas no momento do cálculo.
+- **Agregação (`ServicoImportacao` ◇→ `CriadorLeitor`, `CriadorImportador`, `ExportadorRelatorio`):** Os colaboradores são injetados pelo construtor e existem independentemente do serviço.
+- **Dependência (`CriadorLeitor` ⇢ `Leitor`, `CriadorImportador` ⇢ `Importador`, `ExportadorX` ⇢ `DocumentoX`):** As factories só criam e devolvem o objeto; não guardam referência a ele.
+- **Agregação (`ConciliadorBancario` ◇→ `ItemExtrato`, `MovimentoBancario`):** O conciliador recebe os itens do extrato e os movimentos do sistema para confrontá-los.
+- **Composição (`ResultadoConciliacao` ◆→ `ParConciliado`):** Os pares conciliados só existem dentro do resultado.
+- **Realização (`Lancamento`, `Fatura` ⇢ `MovimentoBancario`):** Os dois cumprem o mesmo contrato (`valor`, `sinal`, `data_movimento_bancario`, `descricao`) sem herdar de uma classe em comum.
 - **Generalização / Herança (△):**
     - `Conta` ← `CarteiraFisica`, `ContaBancaria`
     - `FormaPagamento` ← `Dinheiro`, `Pix`, `CartaoDebito`, `Transferencia`, `CartaoCredito`
@@ -35,10 +51,14 @@ Também foram criados o **cartão de crédito** (`Cartao`) e a **fatura** (`Fatu
     - `EstrategiaJuros` ← `JurosSimples`, `JurosCompostos`
     - `EstrategiaRendimento` ← `SemRendimento`, `RendimentoTaxaFixa` (← `RendimentoPoupanca`, `RendimentoPrefixado`), `RendimentoPosfixado`
     - `CorrecaoMonetaria` ← `CorrecaoIndiceAcumulado`, `CorrecaoSelic`
+    - `Leitor` ← `LeitorCSV`, `LeitorJSON`, `LeitorOFX`
+    - `Importador` ← `ImportadorNubank`, `ImportadorBancoDoBrasil`
+    - `ExportadorRelatorio` ← `ExportadorCSV`, `ExportadorHTML`, `ExportadorMarkdown`
+    - `Documento` ← `DocumentoCSV`, `DocumentoHTML`, `DocumentoMarkdown`
 
 ### Diagramas de classes
 
-O sistema está dividido em oito diagramas pequenos, um por assunto, para caberem na tela e na impressão. Cada área tem uma cor, e uma classe com **borda tracejada** é detalhada em outro diagrama (aparece só para mostrar a ligação). Os números em vermelho são a **multiplicidade**: `1` (exatamente um), `0..1` (um ou nenhum), `*` (vários).
+O sistema está dividido em diagramas pequenos, um por assunto, para caberem na tela e na impressão. Cada área tem uma cor, e uma classe com **borda tracejada** é detalhada em outro diagrama (aparece só para mostrar a ligação). Os números em vermelho são a **multiplicidade**: `1` (exatamente um), `0..1` (um ou nenhum), `*` (vários). Os diagramas 8 a 12 são os que mudaram ou surgiram nesta entrega.
 
 <p align="center"><img src="docs/diagramas/0_legenda.svg" alt="Legenda dos tipos de relacionamento" width="484"></p>
 
@@ -86,9 +106,33 @@ Recebida por parâmetro em `Investimento.ganho_real()`. IPCA e INPC são instân
 
 #### 8. Fechamento, conciliação e relatório
 
-Classes que consolidam os lançamentos de um período.
+A conciliação confronta o extrato com qualquer `MovimentoBancario` (lançamentos e faturas pagas) e devolve um `ResultadoConciliacao` com as pendências dos dois lados.
 
 <p align="center"><img src="docs/diagramas/8_consolidacao.svg" alt="8. Fechamento, conciliação e relatório" width="640"></p>
+
+#### 9. Leitores de extrato (Simple Factory)
+
+Cada leitor entende um formato de arquivo; o `CriadorLeitor` escolhe pela extensão.
+
+<p align="center"><img src="docs/diagramas/9_leitores.svg" alt="9. Leitores de extrato (Simple Factory)" width="623"></p>
+
+#### 10. Importadores por banco (Simple Factory)
+
+Cada importador entende o layout de um banco e cria os `ItemExtrato`; o `CriadorImportador` escolhe pelo banco.
+
+<p align="center"><img src="docs/diagramas/10_importadores.svg" alt="10. Importadores por banco (Simple Factory)" width="640"></p>
+
+#### 11. Exportação do relatório (Factory Method)
+
+Cada exportador concreto decide qual documento criar (`criar_documento()`); o roteiro do relatório (`gerar()`) é o mesmo para todos.
+
+<p align="center"><img src="docs/diagramas/11_exportacao.svg" alt="11. Exportação do relatório (Factory Method)" width="640"></p>
+
+#### 12. Serviço e raiz de composição (Injeção de Dependências)
+
+O `ServicoImportacao` recebe seus colaboradores prontos; quem escolhe as classes concretas é a raiz de composição.
+
+<p align="center"><img src="docs/diagramas/12_servico.svg" alt="12. Serviço e raiz de composição (Injeção de Dependências)" width="640"></p>
 
 > Os diagramas são gerados por `docs/diagramas/gerar.py` com o [Graphviz](https://graphviz.org/). Para alterar um diagrama, edite o script e rode `python docs/diagramas/gerar.py docs/diagramas` (é preciso ter o Graphviz instalado).
 
@@ -101,6 +145,8 @@ source .venv/bin/activate
 pip install pytest
 pip freeze > requirements.txt
 touch financeiro/__init__.py tests/__init__.py
+mkdir -p financeiro/importacao dados
+touch financeiro/importacao/__init__.py
 ```
 
 ## 2. Módulo Categoria
@@ -231,6 +277,7 @@ touch financeiro/__init__.py tests/__init__.py
     - Não permite pagar duas vezes nem pagar fatura vazia.
     - Se a conta não tiver saldo, o pagamento falha e a fatura continua em aberto.
     - **Não gera uma nova `Despesa`**: o gasto já foi registrado em cada compra. Registrar de novo contaria o mesmo gasto duas vezes.
+6. **A fatura paga é um movimento bancário:** expõe `valor`, `sinal` (`"-"`), `data_movimento_bancario` (a data do pagamento) e `descricao`, para ser conciliada com a linha "pagamento de fatura" do extrato. Fatura em aberto tem `data_movimento_bancario` igual a `None` e fica fora da conciliação.
 
 **Arquivo:** [`financeiro/cartao.py`](financeiro/cartao.py)
 
@@ -245,6 +292,7 @@ touch financeiro/__init__.py tests/__init__.py
     - `CartaoDebito`: aceita apenas `ContaBancaria`.
 3. **`CartaoCredito`:** Sobrescreve `processar`: não mexe no saldo, registra a compra na fatura do `Cartao` e consome o limite. Guarda a fatura em que a compra entrou. Exige que a despesa seja lançada na conta que paga a fatura.
 4. **Igualdade:** Duas instâncias da mesma forma sem estado são iguais (`Pix() == Pix()`). Para o crédito, são iguais apenas se apontam para o mesmo cartão.
+5. **Quando o valor aparece no extrato (`data_movimento_bancario`):** por padrão, no dia do lançamento. `Dinheiro` devolve `None` (dinheiro vivo não passa pelo banco) e `CartaoCredito` também (quem aparece no extrato é a fatura paga, não a compra).
 
 **Arquivo:** [`financeiro/forma_pagamento.py`](financeiro/forma_pagamento.py)
 
@@ -335,7 +383,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 ### Regras de Negócio de Lançamentos
 
-1. **Base Abstrata (`Lancamento`):** Unifica `valor` (`Decimal`), `data`, `conta`, `categoria` e `observacao`. Exige implementação de `_processar_saldo()` e `sinal`.
+1. **Base Abstrata (`Lancamento`):** Unifica `valor` (`Decimal`), `data`, `conta`, `categoria` e `observacao`. Exige implementação de `_processar_saldo()` e `sinal`. Expõe `descricao` (a observação ou, se não houver, o nome da categoria) e `data_movimento_bancario` (por padrão, a própria data; a `Despesa` pergunta à sua forma de pagamento).
 2. **Receita (`Receita`):** Representa entradas financeiras; executa `conta.creditar(valor)` e expõe o sinal `"+"`.
 3. **Despesa Base (`Despesa`):** Representa saídas financeiras; valida a compatibilidade com a `FormaPagamento` e **delega a ela** o efeito no dinheiro (`forma_pagamento.processar(...)`). A despesa não sabe se é Pix, débito ou crédito. Expõe o sinal `"-"`.
 4. **Gasto Fixo (`GastoFixo` herda de `Despesa`):**
@@ -381,6 +429,7 @@ touch financeiro/__init__.py tests/__init__.py
     - `total_investimentos_aportados`, `patrimonio_investido_total` e `rendimento_total_acumulado`.
 4. **Indicador de Desempenho:** `taxa_poupanca_percentual` calcula $(\text{resultado\_liquido} / \text{total\_receitas}) \times 100$.
 5. **Regime de Competência:** Uma compra no cartão de crédito entra como despesa no mês em que foi feita, mesmo que a fatura seja paga no mês seguinte.
+6. **Consulta protegida (`lancamentos`):** Devolve uma cópia da lista; quem consulta (como o relatório) não consegue alterar o fechamento por fora.
 
 **Arquivo:** [`financeiro/fechamento.py`](financeiro/fechamento.py)
 
@@ -393,26 +442,34 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_fechamento.py`](tests/test_fechamento.py)
 
-## 13. Módulo ConciliadorBancario
+## 13. Módulo ConciliadorBancario (revisado)
 
 ### Regras de Negócio de ConciliadorBancario
 
-1. **Item de Extrato Imutável (`ItemExtrato`):** Representa a linha bruta do extrato (OFX/CSV), contendo `id_transacao`, `data`, `valor` e `descricao_bruta`.
-2. **Unicidade de Transações:** IDs repetidos no mesmo lote disparam `ValueError`.
-3. **Auditoria Contábil (`conciliar`):** Cruza as movimentações bancárias com os lançamentos da conta por data, valor e natureza (débito/crédito).
-4. **Detecção de Pendências:** Movimentações não encontradas no sistema são sinalizadas na lista `"pendentes"`.
-5. **Geração Automatizada (`gerar_lancamento_sugerido`):** Cria instâncias de `Receita` ou `Despesa` prontas para categorização e persistência.
-
-> A conciliação não mudou nesta entrega e será revista na Entrega 3, junto com a leitura e importação dos extratos.
+1. **Item de Extrato Imutável (`ItemExtrato`):** Representa uma linha do extrato já interpretada pelo importador: `id_transacao`, `data`, `valor` (`Decimal`, negativo nas saídas) e `descricao_bruta`. Valor zero e identificador vazio disparam `ValueError`.
+2. **Unicidade de Transações:** IDs repetidos no mesmo extrato disparam `ValueError`.
+3. **Movimentos do sistema (`MovimentoBancario`):** O conciliador aceita qualquer objeto com `valor`, `sinal`, `data_movimento_bancario` e `descricao`. `Lancamento` e `Fatura` cumprem esse contrato.
+    - `sincronizar_lancamentos` só considera lançamentos **desta conta** que passam pelo banco: compras no crédito e despesas em dinheiro ficam de fora.
+    - `sincronizar_faturas` acrescenta as **faturas pagas** dos cartões cuja conta de pagamento é esta.
+4. **Regra de pareamento:** Um item do extrato e um movimento formam um par quando têm o **mesmo valor**, o **mesmo sentido** (entrada ou saída, pelo `sinal`, o que também faz investimentos serem conciliados) e datas que diferem no máximo `tolerancia_dias` (padrão 0).
+5. **Preferência pelo par exato:** A conciliação roda em duas passadas: primeiro só datas iguais, depois dentro da tolerância. Assim um par aproximado nunca "rouba" o movimento de um par exato.
+6. **Resultado (`ResultadoConciliacao`):** Em vez de um dicionário, devolve um objeto com `conciliados` (pares, com `dias_de_diferenca`), `pendentes_no_extrato` (estão no banco e não foram lançados), `pendentes_no_sistema` (foram lançados e não aparecem no banco), `total_pendencias` e `status` (`StatusConciliacao.CONCILIADO` ou `PENDENTE`).
+7. **Geração de lançamento (`gerar_lancamento_sugerido`):** Cria a `Receita` ou `Despesa` correspondente a um item pendente do extrato. Como qualquer lançamento, já altera o saldo da conta.
 
 **Arquivo:** [`financeiro/conciliador.py`](financeiro/conciliador.py)
 
 ### Descrições dos Testes Unitários de ConciliadorBancario
 
-- `test_conciliacao_total_quando_todos_lancamentos_batem`: Valida pareamento 100% exato sem pendências.
-- `test_detecta_movimentacoes_nao_lancadas_no_extrato`: Identifica lançamentos faltantes que constam no extrato bancário.
-- `test_gerar_lancamento_sugerido_para_despesa_e_receita`: Converte pendências em propostas prontas de lançamento.
-- `test_impede_itens_duplicados_no_extrato`: Impede a importação de transações duplicadas.
+- **Casos da entrega anterior, adaptados ao novo resultado:** `test_conciliacao_total_quando_todos_lancamentos_batem`, `test_detecta_movimentacoes_nao_lancadas_no_extrato`, `test_gerar_lancamento_sugerido_para_despesa_e_receita` e `test_impede_itens_duplicados_no_extrato`.
+- `test_detecta_lancamento_do_sistema_que_nao_aconteceu_no_banco`: O outro lado da conciliação, que antes não era verificado.
+- `test_mesmo_valor_mas_sentido_diferente_nao_concilia`: Uma entrada de R$ 80 não casa com uma saída de R$ 80.
+- `test_lancamentos_de_outra_conta_sao_ignorados`: Só entram movimentos da conta que está sendo conciliada.
+- `test_sem_tolerancia_um_dia_de_diferenca_fica_pendente` / `test_com_tolerancia_concilia_e_informa_a_diferenca`: A tolerância de dias e a informação da diferença no par.
+- `test_par_exato_tem_preferencia_sobre_par_aproximado`: Garante as duas passadas da regra 5.
+- `test_tolerancia_negativa_e_rejeitada`: Valida o parâmetro.
+- `test_compras_no_credito_ficam_fora_e_a_fatura_paga_e_conciliada` / `test_fatura_ainda_nao_paga_nao_entra_na_conciliacao`: O cartão de crédito na conciliação.
+- `test_investimento_e_conciliado_como_saida`: Antes, a aplicação nunca conciliava, porque o conciliador só aceitava `Receita` ou `Despesa`.
+- `test_despesa_em_dinheiro_nunca_vai_para_a_conciliacao`: Dinheiro vivo não passa pelo banco.
 
 **Arquivo:** [`tests/test_conciliador.py`](tests/test_conciliador.py)
 
@@ -420,12 +477,13 @@ touch financeiro/__init__.py tests/__init__.py
 
 ### Regras de Negócio de RelatorioExtrato
 
-1. **Consolidação Multidimensional:** Consome `Fechamento` e `ConciliadorBancario`.
+1. **Consolidação Multidimensional:** Consome o `Fechamento` e o `ResultadoConciliacao` (já calculado), em vez do conciliador: assim o relatório não refaz a conciliação a cada número que precisa.
 2. **Separação por Perfil de Despesa:** Classifica as saídas em Gastos Fixos (parcelados), Contas Recorrentes e Gastos Variáveis.
 3. **Distribuição por Categoria:** Calcula os montantes e porcentagens de cada categoria sobre o gasto total.
 4. **Acompanhamento de Ativos:** Agrupa a posição atualizada, o aporte original e o rendimento nominal e percentual de cada investimento.
 5. **Estrutura Pronta para Gráficos (`dados_graficos`):** Expõe matrizes estruturadas para alimentar componentes visuais.
 6. **Emissão de Extrato Textual (`gerar_extrato_texto`):** Produz um extrato detalhado para console ou exportação de texto.
+7. **Pendências nos dois sentidos:** `movimentacoes_nao_contabilizadas()` (no extrato, não lançadas) e `lancamentos_nao_encontrados_no_banco()` (lançados, não encontrados no extrato).
 
 **Arquivo:** [`financeiro/relatorio.py`](financeiro/relatorio.py)
 
@@ -436,7 +494,109 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_relatorio.py`](tests/test_relatorio.py)
 
-## 15. Validação Geral
+## 15. Módulo Leitores de Extrato (Simple Factory)
+
+### Regras de Negócio dos Leitores
+
+1. **Contrato (`Leitor`):** `ler(caminho)` devolve a lista de registros do arquivo, cada um como um dicionário de texto com os **nomes de campo do próprio arquivo**. O leitor entende o formato, mas não o banco: não sabe o que cada campo significa.
+2. **`LeitorCSV`:** Usa a primeira linha como cabeçalho e descobre sozinho se o separador é vírgula ou ponto e vírgula. Remove espaços nas pontas e ignora linhas vazias.
+3. **`LeitorJSON`:** Aceita uma lista de objetos ou um objeto com a chave `transacoes`, como numa resposta de API. Converte todos os valores para texto, para os importadores receberem sempre o mesmo tipo.
+4. **`LeitorOFX`:** Lê o formato padrão de extrato bancário: cada bloco `<STMTTRN>` vira um registro, com as tags como chaves (`DTPOSTED`, `TRNAMT`, `FITID`, `MEMO`...). Como o OFX 1.x não fecha as tags de valor, a leitura é feita com expressões regulares, e não com um leitor de XML.
+5. **Codificação:** Os três leitores tentam UTF-8 e, se falhar, Windows-1252, comum em extratos de bancos brasileiros.
+6. **Fábrica (`CriadorLeitor`):** `criar_para(caminho)` escolhe o leitor pela extensão (`.csv`, `.json`, `.ofx`, sem diferenciar maiúsculas). Extensão desconhecida dispara `ValueError` listando os formatos aceitos.
+
+**Arquivo:** [`financeiro/importacao/leitores.py`](financeiro/importacao/leitores.py)
+
+### Descrições dos Testes Unitários dos Leitores
+
+- `test_leitor_csv_le_registros_com_os_nomes_do_cabecalho`: Lê o extrato de exemplo do Nubank.
+- `test_leitor_csv_aceita_ponto_e_virgula` / `test_leitor_csv_ignora_linhas_em_branco_e_espacos` / `test_leitor_csv_aceita_arquivo_em_windows_1252` / `test_leitor_csv_vazio_devolve_lista_vazia`: Variações reais de arquivos CSV.
+- `test_leitor_json_le_os_mesmos_registros_que_o_csv`: O JSON de exemplo tem o mesmo conteúdo do CSV, e o resultado é igual.
+- `test_leitor_json_aceita_lista_direta_e_converte_valores_para_texto` / `test_leitor_json_rejeita_estrutura_invalida`: Formatos aceitos e recusados.
+- `test_leitor_ofx_transforma_cada_transacao_em_um_registro` / `test_leitor_ofx_rejeita_arquivo_que_nao_e_ofx`: Leitura do OFX do Banco do Brasil.
+- `test_criador_escolhe_o_leitor_pela_extensao` / `test_criador_rejeita_formato_desconhecido`: A Simple Factory.
+
+**Arquivo:** [`tests/test_leitores.py`](tests/test_leitores.py)
+
+## 16. Módulo Importadores por Banco (Simple Factory)
+
+### Regras de Negócio dos Importadores
+
+1. **Contrato (`Importador`):** `importar(registros)` transforma os registros do leitor em uma lista de `ItemExtrato`. É um **método-molde**: o fluxo (verificar os campos obrigatórios, converter cada registro, montar o item) é o mesmo para todos os bancos; cada subclasse só diz como ler a data, o valor, o identificador e a descrição.
+2. **`ImportadorNubank`:** Campos `Data` (dd/mm/aaaa), `Valor` (ponto decimal, negativo nas saídas), `Identificador` e `Descrição`. Vale para o CSV e para o JSON, que usam os mesmos nomes de campo.
+3. **`ImportadorBancoDoBrasil`:** Extrato em OFX: `DTPOSTED` (só os 8 primeiros dígitos, aaaammdd), `TRNAMT`, `FITID` e `MEMO` (ou `NAME`, se não houver `MEMO`).
+4. **Erros claros:** Campo obrigatório faltando indica o número do registro, os campos e pergunta se o arquivo é mesmo daquele banco. Data ou valor inválido (ou valor zero) também indicam o registro.
+5. **Fábrica (`CriadorImportador`):** `criar(banco)` recebe o enum `Banco` (`NUBANK`, `BANCO_DO_BRASIL`) e devolve o importador. O banco vem da configuração da conta, e não é adivinhado pelo conteúdo do arquivo.
+6. **Os layouts são simplificados:** Os arquivos de exemplo em `dados/` são fictícios e seguem um layout baseado nos extratos desses bancos, não uma especificação oficial.
+
+**Arquivo:** [`financeiro/importacao/importadores.py`](financeiro/importacao/importadores.py)
+
+### Descrições dos Testes Unitários dos Importadores
+
+- `test_nubank_converte_data_valor_identificador_e_descricao` / `test_nubank_importa_o_extrato_csv_de_exemplo`: Conversões do layout do Nubank.
+- `test_nubank_csv_e_json_geram_os_mesmos_itens`: O importador não depende do formato do arquivo, só do banco.
+- `test_nubank_campo_faltando_indica_o_registro_e_o_campo` / `test_nubank_dado_invalido_gera_erro_claro`: Mensagens de erro úteis.
+- `test_banco_do_brasil_importa_o_extrato_ofx_de_exemplo` / `test_banco_do_brasil_usa_name_quando_nao_ha_memo`: Conversões do layout do Banco do Brasil.
+- `test_extrato_de_um_banco_no_importador_de_outro_e_recusado`: Usar o importador errado gera erro, em vez de dados errados.
+- `test_criador_escolhe_o_importador_pelo_banco` / `test_criador_exige_o_enum_banco`: A Simple Factory.
+
+**Arquivo:** [`tests/test_importadores.py`](tests/test_importadores.py)
+
+## 17. Módulo Exportação do Relatório (Factory Method)
+
+### Regras de Negócio da Exportação
+
+1. **Criador (`ExportadorRelatorio`):** `gerar(relatorio)` é o método-molde: monta sempre o mesmo roteiro (título, resumo do período, gastos por categoria e, se houver conciliação, a situação e as pendências dos dois lados). `exportar(relatorio, pasta, nome)` grava o arquivo com a extensão do formato e devolve o caminho.
+2. **Factory Method (`criar_documento()`):** É abstrato no criador. Cada subclasse decide qual documento criar: `ExportadorCSV` → `DocumentoCSV`, `ExportadorHTML` → `DocumentoHTML`, `ExportadorMarkdown` → `DocumentoMarkdown`.
+3. **Produto (`Documento`):** Recebe título e tabelas, com o tipo de cada coluna (texto, moeda, percentual, data), e cada formato decide como mostrar cada tipo:
+    - `DocumentoCSV`: separador `;` e vírgula decimal (padrão do Excel em português), números sem "R$" para a planilha conseguir somar.
+    - `DocumentoHTML`: página completa e pronta para imprimir, com valores formatados ("R$ 1.234,56") e caracteres especiais escapados.
+    - `DocumentoMarkdown`: tabelas com valores alinhados à direita, para ler no GitHub.
+4. **Tabela vazia:** No HTML e no Markdown, aparece "Nenhum item." em vez de a seção sumir.
+5. **Sem PDF:** Gerar PDF exigiria uma biblioteca externa e não mudaria nada no padrão; o HTML pode ser impresso em PDF pelo navegador.
+
+**Arquivo:** [`financeiro/exportacao.py`](financeiro/exportacao.py)
+
+### Descrições dos Testes Unitários da Exportação
+
+- `test_cada_exportador_cria_o_documento_do_seu_formato`: O factory method de cada subclasse.
+- `test_roteiro_do_relatorio_e_o_mesmo_para_qualquer_formato`: Um exportador e um documento criados dentro do próprio teste registram as chamadas; prova que o roteiro é do método-molde e que um formato novo só precisa implementar `criar_documento()`.
+- `test_sem_conciliacao_as_tabelas_de_conciliacao_nao_aparecem`: O relatório funciona sem conciliação.
+- `test_csv_usa_ponto_e_virgula_e_numeros_sem_simbolo_de_moeda` / `test_html_e_uma_pagina_completa_com_valores_formatados` / `test_html_escapa_caracteres_especiais` / `test_markdown_gera_tabelas_com_valores_alinhados_a_direita`: O conteúdo de cada formato.
+- `test_tabela_vazia_e_indicada_em_vez_de_sumir`: Regra 4.
+- `test_exportar_grava_o_arquivo_com_a_extensao_do_formato`: A gravação em disco.
+
+**Arquivo:** [`tests/test_exportacao.py`](tests/test_exportacao.py)
+
+## 18. Módulo Serviço de Importação e Raiz de Composição (Injeção de Dependências)
+
+### Regras de Negócio do Serviço e da Raiz de Composição
+
+1. **`ServicoImportacao` recebe seus colaboradores pelo construtor:** `CriadorLeitor`, `CriadorImportador` e `ExportadorRelatorio`. Não há valores padrão: um padrão que instanciasse uma classe concreta dentro do serviço esconderia a dependência e anularia a injeção.
+2. **`importar_extrato(caminho, banco)`:** Pede o leitor ao criador de leitores (pelo arquivo) e o importador ao criador de importadores (pelo banco).
+3. **`conciliar(...)`:** Importa o extrato e cria um `ConciliadorBancario` **para aquela chamada**, com a conta, os lançamentos, as faturas dos cartões e a tolerância de dias.
+4. **`gerar_relatorio(...)`:** Monta o `RelatorioExtrato` e entrega ao exportador injetado.
+5. **`processar_mes(...)`:** O fluxo completo do mês: ler → importar → conciliar → exportar. Recebe também `lancamentos_anteriores`, para movimentos de outros meses que aparecem no extrato (como compras do mês passado cuja fatura foi paga neste mês).
+6. **Raiz de composição (`financeiro/app.py`):** `montar_aplicacao(formato_relatorio)` é o único lugar que conhece as classes concretas e monta o serviço. `executar_demonstracao()` monta o cenário de outubro/2026 e roda o fluxo; o bloco `if __name__ == "__main__"` permite executar com `python -m financeiro.app`.
+
+**Arquivo:** [`financeiro/servicos.py`](financeiro/servicos.py)
+
+**Arquivo:** [`financeiro/app.py`](financeiro/app.py)
+
+### Descrições dos Testes Unitários do Serviço
+
+- `test_importa_extrato_escolhendo_leitor_pelo_arquivo_e_importador_pelo_banco`: Os três extratos de exemplo, com os colaboradores reais.
+- **Dublês no lugar dos colaboradores reais, sem editar o serviço:**
+    - `test_leitor_fake_dispensa_arquivo_de_verdade`: Um `LeitorFake` devolve registros fixos; o caminho passado nem existe.
+    - `test_conciliar_usa_o_extrato_lido_pelo_leitor_injetado`: A conciliação usa o que o leitor injetado devolveu.
+    - `test_processar_mes_entrega_ao_exportador_o_relatorio_do_mes`: Um `ExportadorEspiao` registra o relatório recebido em vez de gravar arquivo.
+- `test_erro_do_importador_chega_ao_chamador_com_a_mensagem_original`: O serviço não esconde erros.
+- `test_raiz_de_composicao_monta_o_servico_com_o_exportador_escolhido` / `test_raiz_de_composicao_rejeita_formato_desconhecido`: A raiz de composição.
+- `test_demonstracao_gera_o_relatorio_de_outubro`: Roda a demonstração inteira e confere o resultado.
+
+**Arquivo:** [`tests/test_servicos.py`](tests/test_servicos.py)
+
+## 19. Validação Geral
 
 Para verificar a integridade da suíte de testes com todas as novas classes:
 
@@ -444,9 +604,45 @@ Para verificar a integridade da suíte de testes com todas as novas classes:
 pytest -v
 ```
 
-## 16. Decisões de Projeto
+Para rodar a demonstração ponta a ponta:
 
-### 1. Suas estratégias de rendimento, juros e correção monetária são interfaces separadas ou a mesma interface reaproveitada? Por quê?
+```bash
+python -m financeiro.app
+```
+
+## 20. Decisões de Projeto
+
+### Entrega 3
+
+#### 1. Em cada caso (leitor, importador, exportador), você usou Simple Factory ou Factory Method? O que te fez escolher?
+
+- **Leitor → Simple Factory (`CriadorLeitor`).** A escolha depende de um **dado** simples, a extensão do arquivo. Um único ponto de decisão resolve, e não há nenhum comportamento que varie em quem cria: só o objeto criado muda.
+- **Importador → Simple Factory (`CriadorImportador`).** Mesmo raciocínio: a escolha depende de um dado, o banco da conta (`Banco`). Um banco novo é uma classe nova mais uma linha no dicionário da factory.
+- **Exportador → Factory Method (`ExportadorRelatorio.criar_documento()`).** Aqui quem cria já é uma **família de classes**: cada formato precisa de um exportador próprio, e o exportador tem um fluxo comum (o roteiro do relatório em `gerar()`) que usa o produto criado. O factory method deixa o roteiro na classe base e a escolha do documento em cada subclasse, como o `Expedidor` do e-commerce com `criar_entrega()`. Uma Simple Factory com um enum de formatos também funcionaria, mas concentraria num `if` decisões que hoje ficam cada uma no seu formato.
+
+Uma decisão relacionada: **leitor e importador são separados.** O enunciado descreve o leitor devolvendo "uma lista de lançamentos". Aqui o leitor devolve registros de texto e o importador é quem cria os `ItemExtrato`. O motivo é que formato e banco variam de forma independente: o Nubank fornece CSV e JSON com os mesmos campos, e o mesmo `LeitorCSV` serviria para qualquer banco. Juntar as duas coisas obrigaria a ter uma classe por combinação (Nubank-CSV, Nubank-JSON, BB-OFX...).
+
+#### 2. Nos seus serviços, o que é injetado e o que ainda é criado internamente? Por quê?
+
+- **Injetados no `ServicoImportacao`:** `CriadorLeitor`, `CriadorImportador` e `ExportadorRelatorio`. São colaboradores sem estado ligado a uma operação específica, reaproveitáveis em todas as chamadas, e são justamente as peças que fazem sentido trocar (outro formato de relatório, um leitor falso nos testes).
+- **Criados dentro do serviço, a cada chamada:** `ConciliadorBancario` e `RelatorioExtrato`. Eles não são serviços, e sim objetos de trabalho: dependem dos dados daquela chamada (a conta, o extrato, o fechamento do mês) e são descartados no fim. Injetá-los exigiria criá-los antes de saber esses dados.
+- **Leitor e importador concretos** também são criados a cada chamada, mas **pelas factories injetadas**, e não pelo serviço: o serviço nunca escreve `LeitorCSV()` nem `ImportadorNubank()`.
+
+#### 3. Onde está sua raiz de composição? Que colaborador você conseguiria substituir hoje sem editar nenhum serviço?
+
+A raiz de composição é `montar_aplicacao()`, em `financeiro/app.py`: é o único lugar do código que conhece as classes concretas usadas pelo serviço.
+
+Hoje é possível substituir, sem editar o `ServicoImportacao`:
+- **O exportador:** basta passar outro formato a `montar_aplicacao()` (`"csv"`, `"html"` ou `"md"`), ou qualquer subclasse nova de `ExportadorRelatorio`.
+- **O criador de leitores:** nos testes, um `CriadorLeitorFake` devolve um `LeitorFake` que nem abre arquivo (`test_leitor_fake_dispensa_arquivo_de_verdade`).
+- **O exportador por um espião:** `test_processar_mes_entrega_ao_exportador_o_relatorio_do_mes` usa um `ExportadorEspiao` que só registra o relatório recebido.
+- **O criador de importadores:** qualquer objeto com o método `criar(banco)`.
+
+O que ficou mais fácil de testar: o fluxo inteiro do serviço é testado sem ler arquivos e sem gravar nada no disco.
+
+### Entrega 2
+
+#### 1. Suas estratégias de rendimento, juros e correção monetária são interfaces separadas ou a mesma interface reaproveitada? Por quê?
 
 **São três interfaces separadas, mas o rendimento reaproveita os juros por composição.**
 
@@ -454,7 +650,7 @@ pytest -v
 - **Rendimento** é um conceito diferente: depende do produto de investimento, não de uma taxa solta. Por isso tem a sua própria interface (`EstrategiaRendimento`). Mas poupança e pré-fixado **são**, no fundo, juros compostos com uma taxa fixa, então em vez de reescrever a fórmula eles guardam uma `EstrategiaJuros` e delegam o cálculo a ela, como o `Cupom` reaproveita a `EstrategiaDesconto`. Já o pós-fixado não cabe em `EstrategiaJuros`, porque a taxa muda todo mês. Se rendimento e juros fossem a mesma interface, o pós-fixado seria um encaixe forçado.
 - **Correção monetária** também é separada: a entrada não é uma taxa, é uma **série de variações mensais** de um índice, e o resultado não é "quanto rendeu", é "quanto vale esse dinheiro hoje".
 
-### 2. Onde a estratégia escolhida é guardada: passada por parâmetro, ou como atributo de outra entidade? Por quê?
+#### 2. Onde a estratégia escolhida é guardada: passada por parâmetro, ou como atributo de outra entidade? Por quê?
 
 Depende da estratégia, e a regra usada foi: **se a regra faz parte do que a entidade é, vira atributo; se é uma escolha do momento do cálculo, vai por parâmetro.**
 
@@ -463,26 +659,28 @@ Depende da estratégia, e a regra usada foi: **se a regra faz parte do que a ent
 - **Juros → parâmetro de `ContaRecorrente.calcular_juros_atraso()`.** A regra de juros de atraso depende do contrato de cada conta e é usada só no momento de calcular.
 - **Correção monetária → parâmetro de `Investimento.ganho_real()`.** É uma escolha de análise: o mesmo investimento pode ser comparado com o IPCA e depois com o INPC.
 
-### 3. Que novo tipo de regra você conseguiria adicionar hoje sem editar nenhuma classe já existente?
+#### 3. Que novo tipo de regra você conseguiria adicionar hoje sem editar nenhuma classe já existente?
 
 - **Um novo rendimento** (ex.: LCI com taxa diferenciada): basta criar uma classe que implemente `EstrategiaRendimento`. O teste `test_nova_estrategia_funciona_sem_editar_investimento` faz exatamente isso.
 - **Um novo índice de inflação** (ex.: IGP-M): nem precisa de classe nova, é só uma nova instância: `CorrecaoIndiceAcumulado("IGP-M", variacoes)`.
 - **Um novo cálculo de juros** (ex.: juros com carência): uma nova `EstrategiaJuros`, que já funcionaria nos juros de atraso e dentro do rendimento pré-fixado.
 - **Uma nova forma de pagamento** (ex.: vale-refeição, que só pode sair de uma conta específica): uma nova `FormaPagamento`, sem tocar na `Despesa`.
 
-### 4. Por que a forma de pagamento virou uma Strategy?
+#### 4. Por que a forma de pagamento virou uma Strategy?
 
 Porque as formas de pagamento têm **comportamentos diferentes** com o dinheiro, e não apenas nomes diferentes: dinheiro, Pix e débito tiram o valor do saldo na hora; o cartão de crédito não mexe no saldo, consome o limite e joga a compra numa fatura.
 
 Dinheiro, Pix, débito e transferência têm o **mesmo** efeito (débito imediato) e diferem só na regra de validação da conta. Por isso o débito imediato ficou como comportamento padrão na classe base, e só o `CartaoCredito` sobrescreve `processar`. A variação real de comportamento está no crédito.
 
-## 17. Limitações Conhecidas
+## 21. Limitações Conhecidas
 
 Pontos que ficaram fora desta entrega de forma consciente:
 
 - **Poupança simplificada:** usa uma taxa mensal fixa (0,5% por padrão). A regra real usa TR e muda conforme a Selic.
 - **Correção pela Selic:** as taxas mensais são somadas, seguindo a prática da Receita Federal para restituições. As fontes consultadas confirmam a Selic acumulada mensalmente e o acréscimo de 1%, mas não detalham se a acumulação é soma ou capitalização.
-- **Pagamento da fatura e conciliação:** no extrato do banco aparece o pagamento da fatura, que não é um lançamento do sistema; o conciliador atual vai apontá-lo como pendente. Será tratado na Entrega 3, junto com a leitura e importação dos extratos.
+- **Banco informado, não detectado:** o importador é escolhido pelo banco informado na chamada; o sistema não tenta descobrir o banco pelo conteúdo do arquivo. Um arquivo do banco errado gera erro claro, mas não é redirecionado automaticamente.
+- **Layouts de extrato simplificados:** os arquivos de exemplo são fictícios, e o leitor de OFX trata o formato 1.x de forma simplificada (por expressões regulares).
+- **Conciliação por valor exato:** a tolerância é só de datas; um mesmo pagamento com centavos de diferença (tarifa embutida, por exemplo) fica pendente nos dois lados.
 - **Saldo da conta x fechamento:** pelo regime de competência, a compra no crédito entra no fechamento do mês da compra, mas o dinheiro só sai da conta quando a fatura é paga. Por isso o saldo da conta e o resultado do fechamento não precisam coincidir no mesmo mês.
 - **Efeito colateral no construtor:** criar um `Lancamento` já altera o saldo da `Conta`.
 - **Registro global de categorias:** `Categoria` guarda as categorias cadastradas num atributo de classe; os testes precisam limpar esse registro com `limpar_cadastros()`.

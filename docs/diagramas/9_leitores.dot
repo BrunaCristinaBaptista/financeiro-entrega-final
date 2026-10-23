@@ -1,0 +1,17 @@
+digraph "9. Leitores de extrato (Simple Factory)" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="9. Leitores de extrato (Simple Factory)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "CriadorLeitor" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«factory»</FONT><BR/><B>CriadorLeitor</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar_para(caminho): Leitor&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Leitor" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«interface»</FONT><BR/><B>Leitor</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ formato: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ ler(caminho): list[dict]&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "LeitorCSV" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>LeitorCSV</B></TD></TR></TABLE>>];
+    "LeitorJSON" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>LeitorJSON</B></TD></TR></TABLE>>];
+    "LeitorOFX" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>LeitorOFX</B></TD></TR></TABLE>>];
+    "LeitorCSV" -> "Leitor" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "LeitorJSON" -> "Leitor" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "LeitorOFX" -> "Leitor" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "CriadorLeitor" -> "Leitor" [arrowhead=vee, style=dashed, label="cria pela\nextensão"];
+
+}

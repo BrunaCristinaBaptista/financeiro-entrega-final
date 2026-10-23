@@ -1,8 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Iterable, List, Optional, Protocol
+
+from financeiro.cartao import Cartao
 from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
 from financeiro.forma_pagamento import Transferencia
@@ -12,11 +14,12 @@ from financeiro.lancamento import Despesa, Lancamento, Receita
 class StatusConciliacao(Enum):
     CONCILIADO = "Conciliado"
     PENDENTE = "Pendente"
-    DIVERGENTE = "Divergente"
 
 
 @dataclass(frozen=True)
 class ItemExtrato:
+    """Uma linha do extrato do banco, já interpretada pelo importador."""
+
     id_transacao: str
     data: date
     valor: float | Decimal
@@ -31,14 +34,66 @@ class ItemExtrato:
             raise ValueError("O valor da movimentação do extrato não pode ser zero.")
 
 
+class MovimentoBancario(Protocol):
+    """O que o conciliador precisa saber de um movimento do sistema.
+
+    Lancamento e Fatura cumprem esse contrato sem herdar de nada em comum:
+    basta terem estes atributos (duck typing).
+    """
+
+    valor: Decimal
+    sinal: str
+    data_movimento_bancario: Optional[date]
+    descricao: str
+
+
+@dataclass(frozen=True)
+class ParConciliado:
+    item: ItemExtrato
+    movimento: MovimentoBancario
+
+    @property
+    def dias_de_diferenca(self) -> int:
+        return abs((self.item.data - self.movimento.data_movimento_bancario).days)
+
+
+@dataclass
+class ResultadoConciliacao:
+    """O que a conciliação encontrou, nos dois sentidos."""
+
+    conciliados: List[ParConciliado] = field(default_factory=list)
+    pendentes_no_extrato: List[ItemExtrato] = field(default_factory=list)
+    pendentes_no_sistema: List[MovimentoBancario] = field(default_factory=list)
+
+    @property
+    def status(self) -> StatusConciliacao:
+        if self.pendentes_no_extrato or self.pendentes_no_sistema:
+            return StatusConciliacao.PENDENTE
+        return StatusConciliacao.CONCILIADO
+
+    @property
+    def total_pendencias(self) -> int:
+        return len(self.pendentes_no_extrato) + len(self.pendentes_no_sistema)
+
+
 class ConciliadorBancario:
-    def __init__(self, conta: ContaBancaria) -> None:
+    """Confronta o extrato do banco com os movimentos registrados no sistema.
+
+    Um item do extrato e um movimento do sistema formam um par quando têm o mesmo
+    valor, o mesmo sentido (entrada ou saída) e datas que diferem no máximo
+    `tolerancia_dias` (compensações de um dia para o outro são comuns).
+    """
+
+    def __init__(self, conta: ContaBancaria, tolerancia_dias: int = 0) -> None:
         if not isinstance(conta, ContaBancaria):
             raise TypeError("A conciliação bancária exige uma instância de ContaBancaria.")
+        if tolerancia_dias < 0:
+            raise ValueError("A tolerância de dias não pode ser negativa.")
 
         self.conta = conta
+        self.tolerancia_dias = tolerancia_dias
         self._extrato: List[ItemExtrato] = []
-        self._lancamentos_sistema: List[Lancamento] = []
+        self._movimentos: List[MovimentoBancario] = []
 
     def carregar_extrato(self, itens: List[ItemExtrato]) -> None:
         ids_vistos = set()
@@ -48,45 +103,60 @@ class ConciliadorBancario:
             ids_vistos.add(item.id_transacao)
         self._extrato = list(itens)
 
-    def sincronizar_lancamentos(self, lancamentos: List[Lancamento]) -> None:
-        self._lancamentos_sistema = [l for l in lancamentos if l.conta is self.conta]
+    def sincronizar_lancamentos(self, lancamentos: Iterable[Lancamento]) -> None:
+        # Entra só o que passa pelo extrato desta conta: a compra no crédito e o
+        # dinheiro vivo têm data_movimento_bancario None e ficam de fora.
+        self._movimentos = [
+            l for l in lancamentos
+            if l.conta is self.conta and l.data_movimento_bancario is not None
+        ]
 
-    def conciliar(self) -> Dict[str, List]:
-        conciliados: List[ItemExtrato] = []
-        pendentes: List[ItemExtrato] = []
+    def sincronizar_faturas(self, cartoes: Iterable[Cartao]) -> None:
+        """Faturas pagas por esta conta também são movimentos do extrato."""
+        for cartao in cartoes:
+            if cartao.conta_pagamento is self.conta:
+                self._movimentos.extend(f for f in cartao.faturas if f.paga)
 
-        lancamentos_disponiveis = list(self._lancamentos_sistema)
+    def conciliar(self) -> ResultadoConciliacao:
+        resultado = ResultadoConciliacao()
+        disponiveis = list(self._movimentos)
+        sem_par = list(self._extrato)
 
-        for item in self._extrato:
-            par_encontrado: Optional[Lancamento] = None
+        # 1ª passada: só datas iguais. 2ª passada: dentro da tolerância.
+        # Assim um par exato nunca é "roubado" por um par aproximado.
+        for limite in sorted({0, self.tolerancia_dias}):
+            ainda_sem_par = []
+            for item in sem_par:
+                par = self._melhor_par(item, disponiveis, limite)
+                if par is None:
+                    ainda_sem_par.append(item)
+                else:
+                    disponiveis.remove(par)
+                    resultado.conciliados.append(ParConciliado(item, par))
+            sem_par = ainda_sem_par
 
-            for lanc in lancamentos_disponiveis:
-                mesmo_valor = lanc.valor == abs(item.valor)
-                mesma_data = lanc.data == item.data
-                mesmo_tipo = (isinstance(lanc, Receita) and item.valor > 0) or (
-                    isinstance(lanc, Despesa) and item.valor < 0
-                )
+        resultado.pendentes_no_extrato = sem_par
+        resultado.pendentes_no_sistema = disponiveis
+        return resultado
 
-                if mesmo_valor and mesma_data and mesmo_tipo:
-                    par_encontrado = lanc
-                    break
+    @staticmethod
+    def _melhor_par(item: ItemExtrato, candidatos: List[MovimentoBancario],
+                    limite_dias: int) -> Optional[MovimentoBancario]:
+        sinal_item = "+" if item.valor > 0 else "-"
+        compativeis = [
+            m for m in candidatos
+            if m.sinal == sinal_item
+            and m.valor == abs(item.valor)
+            and abs((item.data - m.data_movimento_bancario).days) <= limite_dias
+        ]
+        return min(compativeis, key=lambda m: abs((item.data - m.data_movimento_bancario).days),
+                   default=None)
 
-            if par_encontrado:
-                conciliados.append(item)
-                lancamentos_disponiveis.remove(par_encontrado)
-            else:
-                pendentes.append(item)
+    def gerar_lancamento_sugerido(self, item: ItemExtrato, categoria_padrao: Categoria) -> Lancamento:
+        """Registra no sistema um movimento que só existia no extrato.
 
-        return {
-            "conciliados": conciliados,
-            "pendentes": pendentes,
-            "total_pendentes": len(pendentes),
-        }
-
-    def gerar_lancamento_sugerido(
-        self,
-        item: ItemExtrato,
-        categoria_padrao: Categoria,) -> Lancamento:
+        Atenção: criar o lançamento já altera o saldo da conta, como qualquer lançamento.
+        """
         if item.valor > 0:
             return Receita(
                 valor=item.valor,
@@ -95,12 +165,11 @@ class ConciliadorBancario:
                 categoria=categoria_padrao,
                 observacao=f"Conciliado automaticamente: {item.descricao_bruta}",
             )
-        else:
-            return Despesa(
-                valor=abs(item.valor),
-                data=item.data,
-                conta=self.conta,
-                forma_pagamento=Transferencia(),
-                categoria=categoria_padrao,
-                observacao=f"Conciliado automaticamente: {item.descricao_bruta}",
-            )
+        return Despesa(
+            valor=abs(item.valor),
+            data=item.data,
+            conta=self.conta,
+            forma_pagamento=Transferencia(),
+            categoria=categoria_padrao,
+            observacao=f"Conciliado automaticamente: {item.descricao_bruta}",
+        )

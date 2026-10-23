@@ -24,6 +24,9 @@ CORES = {
     "cadastro": "#F1E6FA",
     "estrategia": "#FCE4EC",
     "consolidacao": "#ECEFF1",
+    "importacao": "#E0F2F1",
+    "exportacao": "#FFF3E0",
+    "servico": "#E8EAF6",
 }
 
 
@@ -239,25 +242,108 @@ diagrama("7_correcao_monetaria", "7. Correção monetária (Strategy)", [
 # ------------------------------------------------------------------ 8. consolidação
 diagrama("8_consolidacao", "8. Fechamento, conciliação e relatório", [
     classe("Fechamento", "consolidacao", ["+ mes: int", "+ ano: int"],
-           ["+ adicionar_lancamento(l)", "+ total_receitas / total_despesas", "+ resultado_liquido",
-            "+ taxa_poupanca_percentual", "+ patrimonio_investido_total"]),
-    classe("ConciliadorBancario", "consolidacao", [],
-           ["+ carregar_extrato(itens)", "+ sincronizar_lancamentos(lancamentos)", "+ conciliar(): dict",
-            "+ gerar_lancamento_sugerido(item, categoria)"]),
+           ["+ adicionar_lancamento(l)", "+ lancamentos: list", "+ total_receitas / total_despesas",
+            "+ resultado_liquido"]),
+    classe("ConciliadorBancario", "consolidacao", ["+ tolerancia_dias: int"],
+           ["+ carregar_extrato(itens)", "+ sincronizar_lancamentos(lancamentos)",
+            "+ sincronizar_faturas(cartoes)", "+ conciliar(): ResultadoConciliacao"]),
+    classe("ResultadoConciliacao", "consolidacao",
+           ["+ pendentes_no_extrato: list", "+ pendentes_no_sistema: list"],
+           ["+ status: StatusConciliacao", "+ total_pendencias: int"]),
+    classe("ParConciliado", "consolidacao", [], ["+ dias_de_diferenca: int"], estereotipo="dataclass"),
+    classe("MovimentoBancario", "consolidacao",
+           ["+ valor", "+ sinal", "+ data_movimento_bancario", "+ descricao"], estereotipo="protocol"),
     classe("ItemExtrato", "consolidacao",
            ["+ id_transacao: str", "+ data: date", "+ valor: Decimal", "+ descricao_bruta: str"],
            estereotipo="dataclass"),
     classe("RelatorioExtrato", "consolidacao", [],
-           ["+ gastos_por_categoria()", "+ dados_graficos()", "+ gerar_extrato_texto(): str"]),
+           ["+ gastos_por_categoria()", "+ movimentacoes_nao_contabilizadas()",
+            "+ lancamentos_nao_encontrados_no_banco()", "+ gerar_extrato_texto(): str"]),
     classe("Lancamento", "lancamento", referencia=True, abstrata=True),
+    classe("Fatura", "pagamento", referencia=True),
     classe("ContaBancaria", "conta", referencia=True),
+    implementa("Lancamento", "MovimentoBancario"),
+    implementa("Fatura", "MovimentoBancario"),
     agregacao("Fechamento", "Lancamento", "*"),
-    agregacao("ConciliadorBancario", "Lancamento", "*"),
+    agregacao("ConciliadorBancario", "MovimentoBancario", "*"),
     agregacao("ConciliadorBancario", "ItemExtrato", "*"),
     associacao("ConciliadorBancario", "ContaBancaria", "1"),
+    dependencia("ConciliadorBancario", "ResultadoConciliacao", "cria"),
+    composicao("ResultadoConciliacao", "ParConciliado", "*", "conciliados"),
     associacao("RelatorioExtrato", "Fechamento", "1"),
-    associacao("RelatorioExtrato", "ConciliadorBancario", "0..1"),
-], rankdir="TB")
+    associacao("RelatorioExtrato", "ResultadoConciliacao", "0..1"),
+], rankdir="TB", extra=", nodesep=0.2")
+
+# ------------------------------------------------------------------ 9. leitores
+diagrama("9_leitores", "9. Leitores de extrato (Simple Factory)", [
+    classe("CriadorLeitor", "importacao", [], ["+ criar_para(caminho): Leitor"], estereotipo="factory"),
+    classe("Leitor", "importacao", ["+ formato: str"], ["+ ler(caminho): list[dict]"], estereotipo="interface"),
+    classe("LeitorCSV", "importacao"),
+    classe("LeitorJSON", "importacao"),
+    classe("LeitorOFX", "importacao"),
+    implementa("LeitorCSV", "Leitor"),
+    implementa("LeitorJSON", "Leitor"),
+    implementa("LeitorOFX", "Leitor"),
+    dependencia("CriadorLeitor", "Leitor", "cria pela\\nextensão"),
+])
+
+# ------------------------------------------------------------------ 10. importadores
+diagrama("10_importadores", "10. Importadores por banco (Simple Factory)", [
+    classe("CriadorImportador", "importacao", [], ["+ criar(banco): Importador"], estereotipo="factory"),
+    classe("Banco", "importacao", ["NUBANK", "BANCO_DO_BRASIL"], estereotipo="enum"),
+    classe("Importador", "importacao", ["+ banco: Banco", "+ campos_obrigatorios"],
+           ["+ importar(registros): list[ItemExtrato]", "# _data / _valor", "# _identificador / _descricao"],
+           abstrata=True),
+    classe("ImportadorNubank", "importacao"),
+    classe("ImportadorBancoDoBrasil", "importacao"),
+    heranca("ImportadorNubank", "Importador"),
+    heranca("ImportadorBancoDoBrasil", "Importador"),
+    dependencia("CriadorImportador", "Importador", "cria pelo\\nbanco"),
+    dependencia("CriadorImportador", "Banco"),
+    classe("ItemExtrato", "consolidacao", estereotipo="dataclass", referencia=True),
+    dependencia("Importador", "ItemExtrato", "cria"),
+])
+
+# ------------------------------------------------------------------ 11. exportação
+# Layout clássico do Factory Method, em colunas:
+#   ExportadorRelatorio | ExportadorX | DocumentoX | Documento
+# Com rankdir=RL, a ponta da seta fica à esquerda; as setas que precisam apontar
+# para a direita são escritas ao contrário, com dir=back.
+diagrama("11_exportacao", "11. Exportação do relatório (Factory Method)", [
+    classe("ExportadorRelatorio", "exportacao", [],
+           ["+ gerar(relatorio)", "+ exportar(relatorio, pasta)", "+ criar_documento()  «abstract»"],
+           abstrata=True),
+    classe("Documento", "exportacao", ["+ extensao: str"],
+           ["+ adicionar_titulo()", "+ adicionar_tabela()", "+ conteudo()"], abstrata=True),
+    *[classe(f"Exportador{f}", "exportacao", [], ["+ criar_documento()"]) for f in ("CSV", "HTML", "Markdown")],
+    *[classe(f"Documento{f}", "exportacao") for f in ("CSV", "HTML", "Markdown")],
+    *[heranca(f"Exportador{f}", "ExportadorRelatorio") for f in ("CSV", "HTML", "Markdown")],
+    *[f'"Documento{f}" -> "Exportador{f}" [dir=back, arrowtail=vee, style=dashed, label="cria"];'
+      for f in ("CSV", "HTML", "Markdown")],
+    *[f'"Documento" -> "Documento{f}" [dir=back, arrowtail=empty, arrowsize=1.1];'
+      for f in ("CSV", "HTML", "Markdown")],
+    *[f'{{ rank=same; "Exportador{f}"; }}' for f in ("CSV",)],
+], rankdir="RL", extra=", ranksep=0.3, nodesep=0.2")
+
+# ------------------------------------------------------------------ 12. serviço e raiz de composição
+diagrama("12_servico", "12. Serviço e raiz de composição (Injeção de Dependências)", [
+    classe("montar_aplicacao()", "servico", ["financeiro/app.py"],
+           ["escolhe as classes concretas", "e monta o ServicoImportacao"], estereotipo="raiz de composição"),
+    classe("ServicoImportacao", "servico", [],
+           ["+ importar_extrato(caminho, banco)", "+ conciliar(...)",
+            "+ gerar_relatorio(...)", "+ processar_mes(...)"]),
+    classe("CriadorLeitor", "importacao", estereotipo="factory", referencia=True),
+    classe("CriadorImportador", "importacao", estereotipo="factory", referencia=True),
+    classe("ExportadorRelatorio", "exportacao", referencia=True, abstrata=True),
+    classe("ConciliadorBancario", "consolidacao", referencia=True),
+    classe("RelatorioExtrato", "consolidacao", referencia=True),
+    dependencia("montar_aplicacao()", "ServicoImportacao", "cria e\\ninjeta"),
+    agregacao("ServicoImportacao", "CriadorLeitor", "", "injetado"),
+    agregacao("ServicoImportacao", "CriadorImportador", "", "injetado"),
+    agregacao("ServicoImportacao", "ExportadorRelatorio", "", "injetado"),
+    dependencia("ServicoImportacao", "ConciliadorBancario", "cria por\\nchamada"),
+    dependencia("ServicoImportacao", "RelatorioExtrato", "cria por\\nchamada"),
+], rankdir="LR", extra=", nodesep=0.25, ranksep=0.6")
 
 # ------------------------------------------------------------------ legenda
 ESTILOS = [

@@ -60,6 +60,15 @@ class Lancamento(ABC):
         pass
 
     @property
+    def data_movimento_bancario(self) -> Optional[date]:
+        """Data em que o lançamento aparece no extrato do banco (None = não aparece)."""
+        return self.data
+
+    @property
+    def descricao(self) -> str:
+        return self.observacao or self.categoria.nome
+
+    @property
     def valor_formatado(self) -> str:
         texto = f"{self.valor:,.2f}"
         texto_br = texto.replace(",", "X").replace(".", ",").replace("X", ".")
@@ -133,6 +142,10 @@ class Despesa(Lancamento):
         # Strategy: a forma de pagamento decide o que acontece com o dinheiro
         # (débito imediato ou compra na fatura do cartão).
         self.forma_pagamento.processar(self.conta, self.valor, self.data)
+
+    @property
+    def data_movimento_bancario(self) -> Optional[date]:
+        return self.forma_pagamento.data_movimento_bancario(self.data)
 
     @property
     def sinal(self) -> str:

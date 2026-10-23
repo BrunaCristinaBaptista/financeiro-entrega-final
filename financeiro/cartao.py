@@ -45,6 +45,23 @@ class Fatura:
         self.cartao.conta_pagamento.debitar(self.total)
         self.data_pagamento = data
 
+    # Para a conciliação, a fatura paga é UM movimento de saída no extrato da conta.
+    @property
+    def valor(self) -> Decimal:
+        return self.total
+
+    @property
+    def sinal(self) -> str:
+        return "-"
+
+    @property
+    def data_movimento_bancario(self) -> Optional[date]:
+        return self.data_pagamento
+
+    @property
+    def descricao(self) -> str:
+        return f"Fatura {self.cartao.nome} {self.mes:02d}/{self.ano}"
+
 
 class Cartao:
     """Cartão de crédito: tem limite, dia de fechamento e uma conta que paga a fatura."""

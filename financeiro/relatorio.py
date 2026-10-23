@@ -1,26 +1,30 @@
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional
-from financeiro.conciliador import ConciliadorBancario, ItemExtrato
+from financeiro.conciliador import ItemExtrato, MovimentoBancario, ResultadoConciliacao
 from financeiro.fechamento import Fechamento
 from financeiro.lancamento import Despesa
 
 
 class RelatorioExtrato:
-    """Consolida os dados de Fechamento e Conciliação em relatórios analíticos e dados gráficos."""
+    """Consolida o Fechamento e o resultado da Conciliação em relatórios e dados para gráficos.
+
+    Recebe o resultado da conciliação já calculado, em vez do conciliador:
+    assim o relatório não refaz a conciliação toda vez que precisa de um número.
+    """
 
     def __init__(
         self,
         fechamento: Fechamento,
-        conciliador: Optional[ConciliadorBancario] = None,) -> None:
+        conciliacao: Optional[ResultadoConciliacao] = None,) -> None:
         if not isinstance(fechamento, Fechamento):
             raise TypeError("O relatório exige uma instância válida de Fechamento.")
 
         self.fechamento = fechamento
-        self.conciliador = conciliador
+        self.conciliacao = conciliacao
 
     def gastos_por_categoria(self) -> Dict[str, Dict[str, Decimal]]:
         totais: Dict[str, Decimal] = {}
-        for l in self.fechamento._lancamentos:
+        for l in self.fechamento.lancamentos:
             if isinstance(l, Despesa):
                 nome_cat = l.categoria.nome
                 totais[nome_cat] = totais.get(nome_cat, Decimal("0")) + l.valor
@@ -36,10 +40,12 @@ class RelatorioExtrato:
         return resultado
 
     def movimentacoes_nao_contabilizadas(self) -> List[ItemExtrato]:
-        if not self.conciliador:
-            return []
-        resultado_conciliacao = self.conciliador.conciliar()
-        return resultado_conciliacao["pendentes"]
+        """Estão no extrato do banco, mas não foram lançadas no sistema."""
+        return list(self.conciliacao.pendentes_no_extrato) if self.conciliacao else []
+
+    def lancamentos_nao_encontrados_no_banco(self) -> List[MovimentoBancario]:
+        """Foram lançados no sistema, mas não aparecem no extrato do banco."""
+        return list(self.conciliacao.pendentes_no_sistema) if self.conciliacao else []
 
     @property
     def total_saidas_nao_contabilizadas(self) -> Decimal:
@@ -81,10 +87,11 @@ class RelatorioExtrato:
                 "saldo_atual": [inv.saldo_atualizado for inv in self.fechamento.investimentos],
             },
             "status_conciliacao": {
-                "labels": ["Lançados no Sistema", "Pendentes no Extrato"],
+                "labels": ["Conciliados", "Só no extrato", "Só no sistema"],
                 "valores": [
-                    len(self.fechamento._lancamentos),
+                    len(self.conciliacao.conciliados) if self.conciliacao else 0,
                     len(self.movimentacoes_nao_contabilizadas()),
+                    len(self.lancamentos_nao_encontrados_no_banco()),
                 ],
             },
         }
@@ -160,6 +167,14 @@ class RelatorioExtrato:
                 sinal = "+" if p.valor > 0 else "-"
                 v_fmt = self._formatar_moeda(abs(p.valor))
                 linhas.append(f"    - {p.data.strftime('%d/%m')} | {p.descricao_bruta:<20} | {sinal} {v_fmt}")
+
+        nao_encontrados = self.lancamentos_nao_encontrados_no_banco()
+        if nao_encontrados:
+            linhas.append(f"  [ALERTA] {len(nao_encontrados)} lançamentos não encontrados no extrato:")
+            for m in nao_encontrados:
+                v_fmt = self._formatar_moeda(m.valor)
+                data_txt = m.data_movimento_bancario.strftime('%d/%m')
+                linhas.append(f"    - {data_txt} | {m.descricao:<20} | {m.sinal} {v_fmt}")
 
         linhas.append("==================================================")
         return "\n".join(linhas)
