@@ -3,7 +3,6 @@ from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
 from financeiro.conta import ContaBancaria
-from financeiro.moeda import ZERO, Numero, dinheiro
 
 
 class Fatura:
@@ -20,14 +19,14 @@ class Fatura:
         self._compras: List[Tuple[date, Decimal]] = []
         self.data_pagamento: Optional[date] = None
 
-    def adicionar_compra(self, valor: Numero, data: date) -> None:
+    def adicionar_compra(self, valor: float | Decimal, data: date) -> None:
         if self.paga:
             raise ValueError("Não é possível lançar compras numa fatura já paga.")
-        self._compras.append((data, dinheiro(valor)))
+        self._compras.append((data, Decimal(str(valor))))
 
     @property
     def total(self) -> Decimal:
-        return sum((v for _, v in self._compras), ZERO)
+        return sum((v for _, v in self._compras), Decimal("0"))
 
     @property
     def paga(self) -> bool:
@@ -53,13 +52,13 @@ class Cartao:
     def __init__(
         self,
         nome: str,
-        limite: Numero,
+        limite: float | Decimal,
         dia_fechamento: int,
         conta_pagamento: ContaBancaria,
     ) -> None:
         if not nome or not nome.strip():
             raise ValueError("O nome do cartão não pode ser vazio.")
-        limite = dinheiro(limite)
+        limite = Decimal(str(limite))
         if limite <= 0:
             raise ValueError("O limite do cartão deve ser maior que zero.")
         if not (1 <= dia_fechamento <= 28):
@@ -93,11 +92,11 @@ class Cartao:
 
     @property
     def limite_disponivel(self) -> Decimal:
-        em_aberto = sum((f.total for f in self._faturas.values() if not f.paga), ZERO)
+        em_aberto = sum((f.total for f in self._faturas.values() if not f.paga), Decimal("0"))
         return self.limite - em_aberto
 
-    def registrar_compra(self, valor: Numero, data: date) -> Fatura:
-        valor = dinheiro(valor)
+    def registrar_compra(self, valor: float | Decimal, data: date) -> Fatura:
+        valor = Decimal(str(valor))
         if valor > self.limite_disponivel:
             raise ValueError(
                 f"Limite insuficiente no cartão '{self.nome}'. "

@@ -1,0 +1,27 @@
+digraph "2. Formas de pagamento (Strategy)" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="2. Formas de pagamento (Strategy)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.2];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "FormaPagamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><FONT POINT-SIZE="9">«strategy»</FONT><BR/><B><I>FormaPagamento</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ descricao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ validar_conta(conta)&#160;&#160;<BR ALIGN="LEFT"/>+ processar(conta, valor, data)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Dinheiro" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Dinheiro</B></TD></TR></TABLE>>];
+    "Pix" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Pix</B></TD></TR></TABLE>>];
+    "CartaoDebito" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>CartaoDebito</B></TD></TR></TABLE>>];
+    "Transferencia" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Transferencia</B></TD></TR></TABLE>>];
+    "CartaoCredito" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>CartaoCredito</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ processar(conta, valor, data)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Dinheiro" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "Pix" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "CartaoDebito" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "Transferencia" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "CartaoCredito" -> "FormaPagamento" [arrowhead=empty, arrowsize=1.1];
+    "Conta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B><I>Conta</I></B></TD></TR></TABLE>>];
+    "Cartao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Cartao</B></TD></TR></TABLE>>];
+    "Fatura" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Fatura</B></TD></TR></TABLE>>];
+    "FormaPagamento" -> "Conta" [arrowhead=vee, style=dashed, label="valida / debita"];
+    { rank=same; "FormaPagamento"; "Conta"; }
+    "CartaoCredito" -> "Cartao" [arrowhead=vee, headlabel="1", label=""];
+    "CartaoCredito" -> "Fatura" [arrowhead=vee, headlabel="0..1", label="fatura da\ncompra"];
+    { rank=same; "Dinheiro"; "Pix"; "CartaoDebito"; "Transferencia"; "CartaoCredito"; }
+
+}

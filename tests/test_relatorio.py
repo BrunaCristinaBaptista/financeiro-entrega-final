@@ -118,4 +118,4 @@ def test_extrato_texto_contem_detalhes_especializados(conta):
     assert "Comp. 09/2026" in texto
     assert "[PAGO COM ATRASO]" in texto
     assert "LCI Caixa (95% CDI)" in texto
-    assert "Rendimento: R$ 50,00 (2,50%)" in texto
+    assert "Rendimento: R$ 50,00 (2.50%)" in texto

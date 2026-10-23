@@ -7,7 +7,6 @@ from financeiro.categoria import Categoria
 from financeiro.conta import ContaBancaria
 from financeiro.forma_pagamento import Transferencia
 from financeiro.lancamento import Despesa, Lancamento, Receita
-from financeiro.moeda import Numero, dinheiro
 
 
 class StatusConciliacao(Enum):
@@ -20,12 +19,12 @@ class StatusConciliacao(Enum):
 class ItemExtrato:
     id_transacao: str
     data: date
-    valor: Numero
+    valor: float | Decimal
     descricao_bruta: str
 
     def __post_init__(self) -> None:
         # dataclass congelada: a conversão para Decimal precisa do object.__setattr__
-        object.__setattr__(self, "valor", dinheiro(self.valor))
+        object.__setattr__(self, "valor", Decimal(str(self.valor)))
         if not self.id_transacao or not self.id_transacao.strip():
             raise ValueError("O identificador da transação bancária é obrigatório.")
         if self.valor == 0:

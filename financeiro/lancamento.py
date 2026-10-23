@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 from financeiro.categoria import Categoria
 from financeiro.conta import Conta
@@ -8,7 +8,6 @@ from financeiro.estabelecimento import Estabelecimento
 from financeiro.correcao_monetaria import CorrecaoMonetaria
 from financeiro.forma_pagamento import FormaPagamento
 from financeiro.juros import EstrategiaJuros
-from financeiro.moeda import ZERO, Numero, arredondar, dinheiro, formatar_brl
 from financeiro.rendimento import EstrategiaRendimento, SemRendimento
 
 
@@ -25,12 +24,12 @@ class Lancamento(ABC):
 
     def __init__(
         self,
-        valor: Numero,
+        valor: float | Decimal,
         data: date,
         conta: Conta,
         categoria: Categoria,
         observacao: Optional[str] = None,) -> None:
-        valor = dinheiro(valor)
+        valor = Decimal(str(valor))
         if valor <= 0:
             raise ValueError("O valor do lançamento deve ser maior que zero.")
 
@@ -62,7 +61,9 @@ class Lancamento(ABC):
 
     @property
     def valor_formatado(self) -> str:
-        return f"{self.sinal} {formatar_brl(self.valor)}"
+        texto = f"{self.valor:,.2f}"
+        texto_br = texto.replace(",", "X").replace(".", ",").replace("X", ".")
+        return f"{self.sinal} R$ {texto_br}"
 
 
 class Receita(Lancamento):
@@ -70,7 +71,7 @@ class Receita(Lancamento):
 
     def __init__(
         self,
-        valor: Numero,
+        valor: float | Decimal,
         data: date,
         conta: Conta,
         categoria: Categoria,
@@ -96,7 +97,7 @@ class Despesa(Lancamento):
 
     def __init__(
         self,
-        valor: Numero,
+        valor: float | Decimal,
         data: date,
         conta: Conta,
         forma_pagamento: FormaPagamento,
@@ -143,8 +144,8 @@ class GastoFixo(Despesa):
 
     def __init__(
         self,
-        valor_pago: Numero,
-        valor_esperado: Numero,
+        valor_pago: float | Decimal,
+        valor_esperado: float | Decimal,
         numero_parcela: int,
         total_parcelas: int,
         data: date,
@@ -153,7 +154,7 @@ class GastoFixo(Despesa):
         categoria: Optional[Categoria] = None,
         estabelecimento: Optional[Estabelecimento] = None,
         observacao: Optional[str] = None,) -> None:
-        valor_esperado = dinheiro(valor_esperado)
+        valor_esperado = Decimal(str(valor_esperado))
         if valor_esperado <= 0:
             raise ValueError("O valor esperado deve ser maior que zero.")
         if numero_parcela <= 0 or total_parcelas <= 0:
@@ -190,7 +191,7 @@ class ContaRecorrente(Despesa):
 
     def __init__(
         self,
-        valor_pago: Numero,
+        valor_pago: float | Decimal,
         data_vencimento: date,
         mes_competencia: int,
         ano_competencia: int,
@@ -230,7 +231,7 @@ class ContaRecorrente(Despesa):
     def calcular_juros_atraso(
         self,
         estrategia: EstrategiaJuros,
-        taxa_mensal: Numero = Decimal("0.01"),
+        taxa_mensal: float | Decimal = Decimal("0.01"),
     ) -> Decimal:
         """Quanto de juros o atraso custou sobre o valor da conta.
 
@@ -239,7 +240,7 @@ class ContaRecorrente(Despesa):
         Mês comercial de 30 dias.
         """
         if not self.pago_com_atraso:
-            return ZERO
+            return Decimal("0")
         meses = Decimal(self.dias_atraso) / Decimal(30)
         return estrategia.calcular_juros(self.valor, taxa_mensal, meses)
 
@@ -253,7 +254,7 @@ class Investimento(Lancamento):
 
     def __init__(
         self,
-        valor_aplicado: Numero,
+        valor_aplicado: float | Decimal,
         data_aplicacao: date,
         conta: Conta,
         categoria: Categoria,
@@ -273,7 +274,7 @@ class Investimento(Lancamento):
             estrategia_rendimento if estrategia_rendimento is not None else SemRendimento()
         )
         self.data_vencimento = data_vencimento
-        self.saldo_atualizado: Decimal = dinheiro(valor_aplicado)
+        self.saldo_atualizado: Decimal = Decimal(str(valor_aplicado))
 
         super().__init__(
             valor=valor_aplicado,
@@ -290,9 +291,9 @@ class Investimento(Lancamento):
     def indexador(self) -> str:
         return self.estrategia_rendimento.descricao
 
-    def atualizar_rendimento(self, novo_saldo: Numero) -> None:
+    def atualizar_rendimento(self, novo_saldo: float | Decimal) -> None:
         """Ajuste manual, ex.: copiar o saldo que o banco informou."""
-        novo_saldo = dinheiro(novo_saldo)
+        novo_saldo = Decimal(str(novo_saldo))
         if novo_saldo < 0:
             raise ValueError("O saldo atualizado não pode ser negativo.")
         self.saldo_atualizado = novo_saldo
@@ -325,7 +326,7 @@ class Investimento(Lancamento):
 
     @property
     def rentabilidade_percentual(self) -> Decimal:
-        return arredondar(self.rendimento_total / self.valor * 100)
+        return (self.rendimento_total / self.valor * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     @property
     def sinal(self) -> str:

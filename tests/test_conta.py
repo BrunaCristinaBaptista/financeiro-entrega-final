@@ -81,3 +81,11 @@ def test_formatacao_saldo_brasileiro():
     conta = ContaBancaria(nome="Reserva", instituicao="Caixa", saldo_inicial=1500.75)
     assert conta.saldo_formatado == "R$ 1.500,75"
     
+
+def test_saldo_em_decimal_evita_erro_de_arredondamento_do_float():
+    # Em float, 0.1 + 0.2 == 0.30000000000000004
+    assert 0.1 + 0.2 != 0.3
+    conta = ContaBancaria(nome="Teste", instituicao="Banco", saldo_inicial=0)
+    conta.creditar(0.1)
+    conta.creditar(0.2)
+    assert conta.saldo_atual == Decimal("0.3")

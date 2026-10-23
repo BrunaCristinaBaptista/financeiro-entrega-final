@@ -78,7 +78,7 @@ def dependencia(origem, destino, rotulo=""):
 def diagrama(arquivo, titulo, corpo, rankdir="BT", extra="", grupos=""):
     dot = f"""digraph "{titulo}" {{
     graph [rankdir={rankdir}, fontname="Helvetica", fontsize=16, labelloc=t, label="{titulo}",
-           bgcolor="white", pad=0.3, nodesep=0.45, ranksep=0.7, splines=spline {extra}];
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline {extra}];
     node  [shape=plain, fontname="Helvetica", fontsize=10];
     edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
            labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
@@ -87,13 +87,19 @@ def diagrama(arquivo, titulo, corpo, rankdir="BT", extra="", grupos=""):
 }}
 """
     (SAIDA / f"{arquivo}.dot").write_text(dot, encoding="utf-8")
+    renderizar(arquivo)
+
+
+def renderizar(arquivo):
     for fmt in FORMATOS:
-        subprocess.run(["dot", f"-T{fmt}", f"-Gdpi=110", str(SAIDA / f"{arquivo}.dot"),
+        # o SVG sai no tamanho real (72 pt por polegada); só o PNG de conferência é ampliado
+        resolucao = ["-Gdpi=110"] if fmt == "png" else []
+        subprocess.run(["dot", f"-T{fmt}", *resolucao, str(SAIDA / f"{arquivo}.dot"),
                         "-o", str(SAIDA / f"{arquivo}.{fmt}")], check=True)
 
 
-# ------------------------------------------------------------------ 1. contas e pagamentos
-diagrama("1_contas_e_pagamentos", "1. Contas e formas de pagamento", [
+# ------------------------------------------------------------------ 1. contas, cartão e fatura
+diagrama("1_contas_cartao", "1. Contas, cartão e fatura", [
     classe("Conta", "conta", ["+ nome: str", "+ saldo_atual: Decimal"],
            ["+ creditar(valor)", "+ debitar(valor)", "+ transferir(valor, destino)",
             "+ permite_pagamento_eletronico: bool"], abstrata=True),
@@ -101,7 +107,17 @@ diagrama("1_contas_e_pagamentos", "1. Contas e formas de pagamento", [
     classe("ContaBancaria", "conta", ["+ instituicao: str", "+ agencia: str", "+ numero_conta: str"]),
     heranca("CarteiraFisica", "Conta"),
     heranca("ContaBancaria", "Conta"),
+    classe("Cartao", "pagamento", ["+ nome: str", "+ limite: Decimal", "+ dia_fechamento: int",
+                                   "+ limite_disponivel: Decimal"],
+           ["+ registrar_compra(valor, data): Fatura", "+ fatura(mes, ano): Fatura"]),
+    classe("Fatura", "pagamento", ["+ mes: int", "+ ano: int", "+ total: Decimal", "+ paga: bool"],
+           ["+ pagar(data)"]),
+    associacao("Cartao", "ContaBancaria", "1", "conta_pagamento"),
+    composicao("Cartao", "Fatura", "*"),
+])
 
+# ------------------------------------------------------------------ 2. formas de pagamento
+diagrama("2_formas_pagamento", "2. Formas de pagamento (Strategy)", [
     classe("FormaPagamento", "pagamento", ["+ descricao: str"],
            ["+ validar_conta(conta)", "+ processar(conta, valor, data)"],
            estereotipo="strategy", abstrata=True),
@@ -111,28 +127,25 @@ diagrama("1_contas_e_pagamentos", "1. Contas e formas de pagamento", [
     classe("Transferencia", "pagamento"),
     classe("CartaoCredito", "pagamento", [], ["+ processar(conta, valor, data)"]),
     *[heranca(f, "FormaPagamento") for f in ("Dinheiro", "Pix", "CartaoDebito", "Transferencia", "CartaoCredito")],
-
-    classe("Cartao", "pagamento", ["+ nome: str", "+ limite: Decimal", "+ dia_fechamento: int",
-                                   "+ limite_disponivel: Decimal"],
-           ["+ registrar_compra(valor, data): Fatura", "+ fatura(mes, ano): Fatura"]),
-    classe("Fatura", "pagamento", ["+ mes: int", "+ ano: int", "+ total: Decimal", "+ paga: bool"],
-           ["+ pagar(data)"]),
-    associacao("CartaoCredito", "Cartao", "1"),
-    associacao("CartaoCredito", "Fatura", "0..1", "fatura da compra"),
-    composicao("Cartao", "Fatura", "*"),
-    associacao("Cartao", "ContaBancaria", "1", "conta_pagamento"),
+    classe("Conta", "conta", referencia=True, abstrata=True),
+    classe("Cartao", "pagamento", referencia=True),
+    classe("Fatura", "pagamento", referencia=True),
     dependencia("FormaPagamento", "Conta", "valida / debita"),
-])
+    '{ rank=same; "FormaPagamento"; "Conta"; }',
+    associacao("CartaoCredito", "Cartao", "1"),
+    associacao("CartaoCredito", "Fatura", "0..1", "fatura da\\ncompra"),
+    # Dinheiro, Pix, Débito e Transferência só mudam a validação: ficam numa linha só
+    '{ rank=same; "Dinheiro"; "Pix"; "CartaoDebito"; "Transferencia"; "CartaoCredito"; }',
+], extra=", nodesep=0.2")
 
-# ------------------------------------------------------------------ 2. lançamentos
-diagrama("2_lancamentos", "2. Lançamentos e cadastros", [
+# ------------------------------------------------------------------ 3. lançamentos
+diagrama("3_lancamentos", "3. Lançamentos", [
     classe("Lancamento", "lancamento", ["+ valor: Decimal", "+ data: date", "+ observacao: str"],
            ["# _processar_saldo()", "+ sinal: str", "+ valor_formatado: str"], abstrata=True),
     classe("Receita", "lancamento"),
     classe("Despesa", "lancamento"),
     classe("Investimento", "lancamento",
-           ["+ produto: str", "+ data_vencimento: date", "+ saldo_atualizado: Decimal",
-            ],
+           ["+ produto: str", "+ data_vencimento: date", "+ saldo_atualizado: Decimal"],
            ["+ saldo_em(data): Decimal", "+ atualizar_rendimento_ate(data)",
             "+ ganho_real(correcao, data): Decimal"]),
     classe("GastoFixo", "lancamento",
@@ -146,17 +159,10 @@ diagrama("2_lancamentos", "2. Lançamentos e cadastros", [
     heranca("Investimento", "Lancamento"),
     heranca("GastoFixo", "Despesa"),
     heranca("ContaRecorrente", "Despesa"),
-
-    classe("Categoria", "cadastro", ["+ nome: str", "+ descricao: str"],
-           ["+ criar(nome)  «static»", "+ criar_ou_obter(nome)  «static»"]),
-    classe("Estabelecimento", "cadastro", ["+ nome: str", "+ cnpj: str", "+ telefone: str"]),
-    classe("Endereco", "cadastro", ["+ logradouro, numero, bairro", "+ cidade, estado, cep"],
-           ["+ formatado: str"]),
-    composicao("Estabelecimento", "Endereco", "0..1"),
-    associacao("Estabelecimento", "Categoria", "0..1", "categoria_padrao"),
-
-    classe("Conta", "conta", referencia=True),
+    classe("Conta", "conta", referencia=True, abstrata=True),
+    classe("Categoria", "cadastro", referencia=True),
     classe("FormaPagamento", "pagamento", estereotipo="strategy", referencia=True, abstrata=True),
+    classe("Estabelecimento", "cadastro", referencia=True),
     classe("EstrategiaRendimento", "estrategia", estereotipo="strategy", referencia=True),
     associacao("Lancamento", "Conta", "1"),
     associacao("Lancamento", "Categoria", "1"),
@@ -165,30 +171,21 @@ diagrama("2_lancamentos", "2. Lançamentos e cadastros", [
     agregacao("Investimento", "EstrategiaRendimento", "1"),
 ])
 
-# ------------------------------------------------------------------ 3. estratégias de cálculo
-def quadro(nome, titulo, nos):
-    lista = " ".join(f'"{n}";' for n in nos)
-    return (f'subgraph cluster_{nome} {{ label="{titulo}"; fontsize=12; style="rounded,dashed"; '
-            f'color="#B0BEC5"; fontcolor="#546E7A"; {lista} }}')
+# ------------------------------------------------------------------ 4. cadastros
+diagrama("4_cadastros", "4. Cadastros", [
+    classe("Categoria", "cadastro", ["+ nome: str", "+ descricao: str"],
+           ["+ criar(nome)  «static»", "+ criar_ou_obter(nome)  «static»"]),
+    classe("Estabelecimento", "cadastro", ["+ nome: str", "+ cnpj: str", "+ telefone: str"],
+           ["+ cnpj_formatado: str", "+ telefone_formatado: str"]),
+    classe("Endereco", "cadastro", ["+ logradouro: str", "+ numero: str", "+ bairro: str",
+                                   "+ cidade: str", "+ estado: str", "+ complemento: str", "+ cep: str"],
+           ["+ formatado: str"]),
+    composicao("Estabelecimento", "Endereco", "0..1"),
+    associacao("Estabelecimento", "Categoria", "0..1", "categoria_padrao"),
+], rankdir="LR")
 
-
-grupos3 = "\n".join([
-    quadro("juros", "Juros", ["EstrategiaJuros", "JurosSimples", "JurosCompostos"]),
-    quadro("rend", "Rendimento", ["EstrategiaRendimento", "SemRendimento", "RendimentoTaxaFixa",
-                                  "RendimentoPoupanca", "RendimentoPrefixado", "RendimentoPosfixado"]),
-    quadro("corr", "Correção monetária", ["CorrecaoMonetaria", "CorrecaoIndiceAcumulado", "CorrecaoSelic"]),
-    '{ rank=same; "Investimento"; "ContaRecorrente"; }',
-])
-
-diagrama("3_estrategias", "3. Estratégias de cálculo (Strategy)", [
-    classe("EstrategiaJuros", "estrategia", [],
-           ["+ calcular_montante(capital, taxa, periodos)", "+ calcular_juros(capital, taxa, periodos)",
-            "# _montante_bruto(...)"], estereotipo="interface"),
-    classe("JurosSimples", "estrategia", [], ["M = C × (1 + i × n)"]),
-    classe("JurosCompostos", "estrategia", [], ["M = C × (1 + i)ⁿ"]),
-    implementa("JurosSimples", "EstrategiaJuros"),
-    implementa("JurosCompostos", "EstrategiaJuros"),
-
+# ------------------------------------------------------------------ 5. rendimento
+diagrama("5_rendimento", "5. Rendimento (Strategy)", [
     classe("EstrategiaRendimento", "estrategia", ["+ descricao: str"],
            ["+ calcular_saldo(valor, meses)", "+ calcular_rendimento(valor, meses)"],
            estereotipo="interface"),
@@ -203,10 +200,31 @@ diagrama("3_estrategias", "3. Estratégias de cálculo (Strategy)", [
     implementa("RendimentoPosfixado", "EstrategiaRendimento"),
     heranca("RendimentoPoupanca", "RendimentoTaxaFixa"),
     heranca("RendimentoPrefixado", "RendimentoTaxaFixa"),
-    # setas escritas "de baixo para cima" para o Graphviz pôr o usuário acima do que ele usa
+    classe("Investimento", "lancamento", referencia=True),
+    classe("EstrategiaJuros", "estrategia", estereotipo="interface", referencia=True),
+    # setas escritas "de baixo para cima" para o usuário ficar acima do que ele usa
+    '"EstrategiaRendimento" -> "Investimento" [dir=both, arrowhead=odiamond, arrowtail=none, taillabel="1", label="atributo"];',
     '"EstrategiaJuros" -> "RendimentoTaxaFixa" [dir=both, arrowhead=odiamond, arrowtail=none, '
     'taillabel="1", label="reaproveita por\\ncomposição"];',
+])
 
+# ------------------------------------------------------------------ 6. juros
+diagrama("6_juros", "6. Juros (Strategy)", [
+    classe("EstrategiaJuros", "estrategia", [],
+           ["+ calcular_montante(capital, taxa, periodos)", "+ calcular_juros(capital, taxa, periodos)",
+            "# _montante_bruto(...)"], estereotipo="interface"),
+    classe("JurosSimples", "estrategia", [], ["M = C × (1 + i × n)"]),
+    classe("JurosCompostos", "estrategia", [], ["M = C × (1 + i)ⁿ"]),
+    implementa("JurosSimples", "EstrategiaJuros"),
+    implementa("JurosCompostos", "EstrategiaJuros"),
+    classe("ContaRecorrente", "lancamento", referencia=True),
+    classe("RendimentoTaxaFixa", "estrategia", referencia=True, abstrata=True),
+    '"EstrategiaJuros" -> "ContaRecorrente" [dir=back, arrowtail=vee, style=dashed, label="parâmetro"];',
+    '"EstrategiaJuros" -> "RendimentoTaxaFixa" [dir=both, arrowhead=odiamond, arrowtail=none, taillabel="1", label="composição"];',
+])
+
+# ------------------------------------------------------------------ 7. correção monetária
+diagrama("7_correcao_monetaria", "7. Correção monetária (Strategy)", [
     classe("CorrecaoMonetaria", "estrategia", ["+ nome_indice: str", "+ variacoes_mensais: list"],
            ["+ corrigir(valor, meses)", "+ percentual_acumulado(meses)"], estereotipo="interface"),
     classe("CorrecaoIndiceAcumulado", "estrategia", ["IPCA, INPC, IGP-M = instâncias"],
@@ -214,16 +232,12 @@ diagrama("3_estrategias", "3. Estratégias de cálculo (Strategy)", [
     classe("CorrecaoSelic", "estrategia", [], ["fator = 1 + Σ sᵢ + 1%"]),
     implementa("CorrecaoIndiceAcumulado", "CorrecaoMonetaria"),
     implementa("CorrecaoSelic", "CorrecaoMonetaria"),
-
     classe("Investimento", "lancamento", referencia=True),
-    classe("ContaRecorrente", "lancamento", referencia=True),
-    '"EstrategiaRendimento" -> "Investimento" [dir=both, arrowhead=odiamond, arrowtail=none, taillabel="1", label="atributo"];',
-    '"CorrecaoMonetaria" -> "Investimento" [dir=back, arrowtail=vee, style=dashed, label="parâmetro"];',
-    '"EstrategiaJuros" -> "ContaRecorrente" [dir=back, arrowtail=vee, style=dashed, label="parâmetro"];',
-], rankdir="BT", grupos=grupos3)
+    '"CorrecaoMonetaria" -> "Investimento" [dir=back, arrowtail=vee, style=dashed, label="parâmetro\\nem ganho_real()"];',
+])
 
-# ------------------------------------------------------------------ 4. consolidação
-diagrama("4_consolidacao", "4. Fechamento, conciliação e relatório", [
+# ------------------------------------------------------------------ 8. consolidação
+diagrama("8_consolidacao", "8. Fechamento, conciliação e relatório", [
     classe("Fechamento", "consolidacao", ["+ mes: int", "+ ano: int"],
            ["+ adicionar_lancamento(l)", "+ total_receitas / total_despesas", "+ resultado_liquido",
             "+ taxa_poupanca_percentual", "+ patrimonio_investido_total"]),
@@ -243,7 +257,7 @@ diagrama("4_consolidacao", "4. Fechamento, conciliação e relatório", [
     associacao("ConciliadorBancario", "ContaBancaria", "1"),
     associacao("RelatorioExtrato", "Fechamento", "1"),
     associacao("RelatorioExtrato", "ConciliadorBancario", "0..1"),
-], rankdir="LR")
+], rankdir="TB")
 
 # ------------------------------------------------------------------ legenda
 ESTILOS = [
@@ -272,7 +286,6 @@ legenda = "digraph Legenda {\n" + \
     '    node [fontname="Helvetica", fontsize=10];\n    edge [color="#455A64"];\n' + \
     "\n".join("    " + l for l in linhas_dot) + "\n}\n"
 (SAIDA / "0_legenda.dot").write_text(legenda, encoding="utf-8")
-for fmt in FORMATOS:
-    subprocess.run(["dot", f"-T{fmt}", "-Gdpi=110", str(SAIDA / "0_legenda.dot"), "-o", str(SAIDA / f"0_legenda.{fmt}")], check=True)
+renderizar("0_legenda")
 
 print("ok", sorted(p.name for p in SAIDA.iterdir()))

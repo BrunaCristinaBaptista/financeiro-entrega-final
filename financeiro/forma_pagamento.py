@@ -1,9 +1,9 @@
+from decimal import Decimal
 from abc import ABC, abstractmethod
 from datetime import date
 from typing import Optional
 from financeiro.cartao import Cartao, Fatura
 from financeiro.conta import CarteiraFisica, Conta, ContaBancaria
-from financeiro.moeda import Numero
 
 
 class FormaPagamento(ABC):
@@ -25,7 +25,7 @@ class FormaPagamento(ABC):
     def validar_conta(self, conta: Conta) -> None:
         pass
 
-    def processar(self, conta: Conta, valor: Numero, data: date) -> None:
+    def processar(self, conta: Conta, valor: float | Decimal, data: date) -> None:
         """Comportamento padrão (à vista): o valor sai do saldo na hora."""
         conta.debitar(valor)
 
@@ -112,7 +112,7 @@ class CartaoCredito(FormaPagamento):
                 f"'{self.cartao.conta_pagamento.nome}', que paga a fatura."
             )
 
-    def processar(self, conta: Conta, valor: Numero, data: date) -> None:
+    def processar(self, conta: Conta, valor: float | Decimal, data: date) -> None:
         self.fatura = self.cartao.registrar_compra(valor, data)
 
     def __eq__(self, outro: object) -> bool:

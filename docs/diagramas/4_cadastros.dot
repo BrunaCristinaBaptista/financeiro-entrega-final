@@ -1,0 +1,13 @@
+digraph "4. Cadastros" {
+    graph [rankdir=LR, fontname="Helvetica", fontsize=16, labelloc=t, label="4. Cadastros",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "Categoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#F1E6FA" CELLPADDING="5"><B>Categoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ descricao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar(nome)  «static»&#160;&#160;<BR ALIGN="LEFT"/>+ criar_ou_obter(nome)  «static»&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Estabelecimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#F1E6FA" CELLPADDING="5"><B>Estabelecimento</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ cnpj: str&#160;&#160;<BR ALIGN="LEFT"/>+ telefone: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ cnpj_formatado: str&#160;&#160;<BR ALIGN="LEFT"/>+ telefone_formatado: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Endereco" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#F1E6FA" CELLPADDING="5"><B>Endereco</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ logradouro: str&#160;&#160;<BR ALIGN="LEFT"/>+ numero: str&#160;&#160;<BR ALIGN="LEFT"/>+ bairro: str&#160;&#160;<BR ALIGN="LEFT"/>+ cidade: str&#160;&#160;<BR ALIGN="LEFT"/>+ estado: str&#160;&#160;<BR ALIGN="LEFT"/>+ complemento: str&#160;&#160;<BR ALIGN="LEFT"/>+ cep: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ formatado: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Estabelecimento" -> "Endereco" [dir=both, arrowtail=diamond, arrowhead=none, headlabel="0..1", label=""];
+    "Estabelecimento" -> "Categoria" [arrowhead=vee, headlabel="0..1", label="categoria_padrao"];
+
+}

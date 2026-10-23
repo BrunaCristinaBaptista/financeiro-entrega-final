@@ -1,0 +1,17 @@
+digraph "1. Contas, cartão e fatura" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="1. Contas, cartão e fatura",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "Conta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B><I>Conta</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ saldo_atual: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ creditar(valor)&#160;&#160;<BR ALIGN="LEFT"/>+ debitar(valor)&#160;&#160;<BR ALIGN="LEFT"/>+ transferir(valor, destino)&#160;&#160;<BR ALIGN="LEFT"/>+ permite_pagamento_eletronico: bool&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CarteiraFisica" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B>CarteiraFisica</B></TD></TR></TABLE>>];
+    "ContaBancaria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DCEBFA" CELLPADDING="5"><B>ContaBancaria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ instituicao: str&#160;&#160;<BR ALIGN="LEFT"/>+ agencia: str&#160;&#160;<BR ALIGN="LEFT"/>+ numero_conta: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CarteiraFisica" -> "Conta" [arrowhead=empty, arrowsize=1.1];
+    "ContaBancaria" -> "Conta" [arrowhead=empty, arrowsize=1.1];
+    "Cartao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Cartao</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>+ limite: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ dia_fechamento: int&#160;&#160;<BR ALIGN="LEFT"/>+ limite_disponivel: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ registrar_compra(valor, data): Fatura&#160;&#160;<BR ALIGN="LEFT"/>+ fatura(mes, ano): Fatura&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Fatura" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#DFF3E3" CELLPADDING="5"><B>Fatura</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ mes: int&#160;&#160;<BR ALIGN="LEFT"/>+ ano: int&#160;&#160;<BR ALIGN="LEFT"/>+ total: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ paga: bool&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ pagar(data)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Cartao" -> "ContaBancaria" [arrowhead=vee, headlabel="1", label="conta_pagamento"];
+    "Cartao" -> "Fatura" [dir=both, arrowtail=diamond, arrowhead=none, headlabel="*", label=""];
+
+}

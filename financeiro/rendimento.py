@@ -1,9 +1,8 @@
 from abc import ABC, abstractmethod
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List
 
 from financeiro.juros import EstrategiaJuros, JurosCompostos
-from financeiro.moeda import Numero, arredondar, dinheiro, para_decimal
 
 
 class EstrategiaRendimento(ABC):
@@ -15,11 +14,11 @@ class EstrategiaRendimento(ABC):
         pass
 
     @abstractmethod
-    def calcular_saldo(self, valor_aplicado: Numero, meses: int) -> Decimal:
+    def calcular_saldo(self, valor_aplicado: float | Decimal, meses: int) -> Decimal:
         pass
 
-    def calcular_rendimento(self, valor_aplicado: Numero, meses: int) -> Decimal:
-        return self.calcular_saldo(valor_aplicado, meses) - dinheiro(valor_aplicado)
+    def calcular_rendimento(self, valor_aplicado: float | Decimal, meses: int) -> Decimal:
+        return self.calcular_saldo(valor_aplicado, meses) - Decimal(str(valor_aplicado))
 
     @staticmethod
     def _validar(valor_aplicado: Decimal, meses: int) -> None:
@@ -36,10 +35,10 @@ class SemRendimento(EstrategiaRendimento):
     def descricao(self) -> str:
         return "Sem rendimento"
 
-    def calcular_saldo(self, valor_aplicado: Numero, meses: int) -> Decimal:
-        valor = para_decimal(valor_aplicado)
+    def calcular_saldo(self, valor_aplicado: float | Decimal, meses: int) -> Decimal:
+        valor = Decimal(str(valor_aplicado))
         self._validar(valor, meses)
-        return arredondar(valor)
+        return valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class RendimentoTaxaFixa(EstrategiaRendimento):
@@ -49,15 +48,15 @@ class RendimentoTaxaFixa(EstrategiaRendimento):
     do mesmo jeito que o Cupom reaproveita a EstrategiaDesconto.
     """
 
-    def __init__(self, taxa_mensal: Numero, juros: EstrategiaJuros | None = None) -> None:
-        taxa = para_decimal(taxa_mensal)
+    def __init__(self, taxa_mensal: float | Decimal, juros: EstrategiaJuros | None = None) -> None:
+        taxa = Decimal(str(taxa_mensal))
         if taxa <= 0:
             raise ValueError("A taxa mensal deve ser maior que zero.")
         self.taxa_mensal = taxa
         self._juros = juros if juros is not None else JurosCompostos()
 
-    def calcular_saldo(self, valor_aplicado: Numero, meses: int) -> Decimal:
-        valor = para_decimal(valor_aplicado)
+    def calcular_saldo(self, valor_aplicado: float | Decimal, meses: int) -> Decimal:
+        valor = Decimal(str(valor_aplicado))
         self._validar(valor, meses)
         return self._juros.calcular_montante(valor, self.taxa_mensal, meses)
 
@@ -68,7 +67,7 @@ class RendimentoPoupanca(RendimentoTaxaFixa):
     Simplificação consciente: a regra real usa TR e muda conforme a Selic.
     """
 
-    def __init__(self, taxa_mensal: Numero = Decimal("0.005")) -> None:
+    def __init__(self, taxa_mensal: float | Decimal = Decimal("0.005")) -> None:
         super().__init__(taxa_mensal)
 
     @property
@@ -92,23 +91,23 @@ class RendimentoPosfixado(EstrategiaRendimento):
 
     def __init__(
         self,
-        percentual_do_indice: Numero,
-        taxas_mensais_indice: List[Numero],
+        percentual_do_indice: float | Decimal,
+        taxas_mensais_indice: List[float | Decimal],
         nome_indice: str = "CDI",
     ) -> None:
-        percentual = para_decimal(percentual_do_indice)
+        percentual = Decimal(str(percentual_do_indice))
         if percentual <= 0:
             raise ValueError("O percentual do índice deve ser maior que zero.")
         self.percentual_do_indice = percentual
-        self.taxas_mensais_indice = [para_decimal(t) for t in taxas_mensais_indice]
+        self.taxas_mensais_indice = [Decimal(str(t)) for t in taxas_mensais_indice]
         self.nome_indice = nome_indice
 
     @property
     def descricao(self) -> str:
         return f"{self.percentual_do_indice * 100:.0f}% {self.nome_indice}"
 
-    def calcular_saldo(self, valor_aplicado: Numero, meses: int) -> Decimal:
-        valor = para_decimal(valor_aplicado)
+    def calcular_saldo(self, valor_aplicado: float | Decimal, meses: int) -> Decimal:
+        valor = Decimal(str(valor_aplicado))
         self._validar(valor, meses)
         if meses > len(self.taxas_mensais_indice):
             raise ValueError(
@@ -118,4 +117,4 @@ class RendimentoPosfixado(EstrategiaRendimento):
         saldo = valor
         for taxa_indice in self.taxas_mensais_indice[:meses]:
             saldo *= 1 + taxa_indice * self.percentual_do_indice
-        return arredondar(saldo)
+        return saldo.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

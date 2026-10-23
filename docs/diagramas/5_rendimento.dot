@@ -1,0 +1,23 @@
+digraph "5. Rendimento (Strategy)" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="5. Rendimento (Strategy)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "EstrategiaRendimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><FONT POINT-SIZE="9">«interface»</FONT><BR/><B>EstrategiaRendimento</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ descricao: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ calcular_saldo(valor, meses)&#160;&#160;<BR ALIGN="LEFT"/>+ calcular_rendimento(valor, meses)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "SemRendimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>SemRendimento</B></TD></TR></TABLE>>];
+    "RendimentoTaxaFixa" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B><I>RendimentoTaxaFixa</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ taxa_mensal: Decimal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RendimentoPoupanca" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>RendimentoPoupanca</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">taxa padrão 0,5% a.m.&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RendimentoPrefixado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>RendimentoPrefixado</B></TD></TR></TABLE>>];
+    "RendimentoPosfixado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>RendimentoPosfixado</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ percentual_do_indice: Decimal&#160;&#160;<BR ALIGN="LEFT"/>+ taxas_mensais_indice: list&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "SemRendimento" -> "EstrategiaRendimento" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "RendimentoTaxaFixa" -> "EstrategiaRendimento" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "RendimentoPosfixado" -> "EstrategiaRendimento" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "RendimentoPoupanca" -> "RendimentoTaxaFixa" [arrowhead=empty, arrowsize=1.1];
+    "RendimentoPrefixado" -> "RendimentoTaxaFixa" [arrowhead=empty, arrowsize=1.1];
+    "Investimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>Investimento</B></TD></TR></TABLE>>];
+    "EstrategiaJuros" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><FONT POINT-SIZE="9">«interface»</FONT><BR/><B>EstrategiaJuros</B></TD></TR></TABLE>>];
+    "EstrategiaRendimento" -> "Investimento" [dir=both, arrowhead=odiamond, arrowtail=none, taillabel="1", label="atributo"];
+    "EstrategiaJuros" -> "RendimentoTaxaFixa" [dir=both, arrowhead=odiamond, arrowtail=none, taillabel="1", label="reaproveita por\ncomposição"];
+
+}

@@ -1,0 +1,17 @@
+digraph "6. Juros (Strategy)" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="6. Juros (Strategy)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "EstrategiaJuros" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><FONT POINT-SIZE="9">«interface»</FONT><BR/><B>EstrategiaJuros</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ calcular_montante(capital, taxa, periodos)&#160;&#160;<BR ALIGN="LEFT"/>+ calcular_juros(capital, taxa, periodos)&#160;&#160;<BR ALIGN="LEFT"/># _montante_bruto(...)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "JurosSimples" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>JurosSimples</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">M = C × (1 + i × n)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "JurosCompostos" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>JurosCompostos</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">M = C × (1 + i)ⁿ&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "JurosSimples" -> "EstrategiaJuros" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "JurosCompostos" -> "EstrategiaJuros" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "ContaRecorrente" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>ContaRecorrente</B></TD></TR></TABLE>>];
+    "RendimentoTaxaFixa" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B><I>RendimentoTaxaFixa</I></B></TD></TR></TABLE>>];
+    "EstrategiaJuros" -> "ContaRecorrente" [dir=back, arrowtail=vee, style=dashed, label="parâmetro"];
+    "EstrategiaJuros" -> "RendimentoTaxaFixa" [dir=both, arrowhead=odiamond, arrowtail=none, taillabel="1", label="composição"];
+
+}

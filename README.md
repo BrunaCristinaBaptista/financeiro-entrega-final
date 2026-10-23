@@ -11,7 +11,7 @@ Nesta entrega o padrão **Strategy** foi aplicado quatro vezes no domínio finan
 | Correção monetária | `CorrecaoMonetaria` | `CorrecaoIndiceAcumulado` (IPCA, INPC), `CorrecaoSelic` | parâmetro de `Investimento.ganho_real()` |
 | Forma de pagamento | `FormaPagamento` | `Dinheiro`, `Pix`, `CartaoDebito`, `Transferencia`, `CartaoCredito` | atributo da `Despesa` |
 
-Todos os valores em dinheiro passaram a ser `Decimal` com 2 casas (módulo `moeda`), em vez de `float`.
+Todos os valores em dinheiro voltaram a ser `Decimal` (como na Entrega 1), em vez de `float`. Cada classe converte o valor recebido com `Decimal(str(valor))`; a conversão passa pelo texto do número para não herdar o erro de representação do `float`.
 
 Também foram criados o **cartão de crédito** (`Cartao`) e a **fatura** (`Fatura`), com limite acumulado e fechamento mensal. A conciliação bancária continua como estava e será revista na Entrega 3, junto com a leitura e importação de extratos.
 
@@ -27,7 +27,6 @@ Também foram criados o **cartão de crédito** (`Cartao`) e a **fatura** (`Fatu
 - **Associação (`CartaoCredito` → `Cartao` → `ContaBancaria`):** A compra no crédito aponta para o cartão, que aponta para a conta que paga a fatura.
 - **Dependência (`FormaPagamento` ⇢ `Conta`):** A estratégia de pagamento recebe a `Conta` em `validar_conta(conta)` e `processar(...)`, sem reter referência.
 - **Dependência (`ContaRecorrente` ⇢ `EstrategiaJuros`, `Investimento` ⇢ `CorrecaoMonetaria`):** Recebem a estratégia por parâmetro, apenas no momento do cálculo.
-- **Dependência (todas as classes com valores ⇢ `moeda`):** Conversão, arredondamento e formatação de dinheiro ficam num único módulo.
 - **Generalização / Herança (△):**
     - `Conta` ← `CarteiraFisica`, `ContaBancaria`
     - `FormaPagamento` ← `Dinheiro`, `Pix`, `CartaoDebito`, `Transferencia`, `CartaoCredito`
@@ -39,35 +38,59 @@ Também foram criados o **cartão de crédito** (`Cartao`) e a **fatura** (`Fatu
 
 ### Diagramas de classes
 
-O sistema foi dividido em quatro diagramas, um por área. Cada área tem uma cor, e uma classe com **borda tracejada** é detalhada em outro diagrama (aparece só para mostrar a ligação). Os números em vermelho são a **multiplicidade**: `1` (exatamente um), `0..1` (um ou nenhum), `*` (vários).
+O sistema está dividido em oito diagramas pequenos, um por assunto, para caberem na tela e na impressão. Cada área tem uma cor, e uma classe com **borda tracejada** é detalhada em outro diagrama (aparece só para mostrar a ligação). Os números em vermelho são a **multiplicidade**: `1` (exatamente um), `0..1` (um ou nenhum), `*` (vários).
 
-<p align="center"><img src="docs/diagramas/0_legenda.svg" alt="Legenda dos tipos de relacionamento" width="420"></p>
+<p align="center"><img src="docs/diagramas/0_legenda.svg" alt="Legenda dos tipos de relacionamento" width="484"></p>
 
-#### 1. Contas e formas de pagamento
+#### 1. Contas, cartão e fatura
 
-Hierarquia de contas, a estratégia de pagamento e o cartão de crédito com suas faturas.
+Hierarquia de contas e o cartão de crédito com suas faturas.
 
-![Diagrama de contas e formas de pagamento](docs/diagramas/1_contas_e_pagamentos.svg)
+<p align="center"><img src="docs/diagramas/1_contas_cartao.svg" alt="1. Contas, cartão e fatura" width="569"></p>
 
-#### 2. Lançamentos e cadastros
+#### 2. Formas de pagamento (Strategy)
 
-Hierarquia de lançamentos e as classes de cadastro (categoria, estabelecimento, endereço).
+Dinheiro, Pix, débito e transferência usam o comportamento padrão (débito imediato) e mudam só a validação da conta; o `CartaoCredito` sobrescreve `processar` e manda a compra para a fatura.
 
-![Diagrama de lançamentos e cadastros](docs/diagramas/2_lancamentos.svg)
+<p align="center"><img src="docs/diagramas/2_formas_pagamento.svg" alt="2. Formas de pagamento (Strategy)" width="640"></p>
 
-#### 3. Estratégias de cálculo
+#### 3. Lançamentos
 
-As três famílias de Strategy. No topo, quem usa cada estratégia: o `Investimento` **guarda** o rendimento (atributo) e **recebe** a correção monetária (parâmetro); a `ContaRecorrente` **recebe** os juros (parâmetro). O `RendimentoTaxaFixa` reaproveita os juros por composição.
+Hierarquia de lançamentos. A `Despesa` guarda a forma de pagamento e o `Investimento` guarda a estratégia de rendimento.
 
-![Diagrama das estratégias de cálculo](docs/diagramas/3_estrategias.svg)
+<p align="center"><img src="docs/diagramas/3_lancamentos.svg" alt="3. Lançamentos" width="640"></p>
 
-#### 4. Fechamento, conciliação e relatório
+#### 4. Cadastros
+
+Categoria, estabelecimento e endereço.
+
+<p align="center"><img src="docs/diagramas/4_cadastros.svg" alt="4. Cadastros" width="631"></p>
+
+#### 5. Rendimento (Strategy)
+
+Guardado como atributo do `Investimento`. Poupança e pré-fixado reaproveitam os juros por composição.
+
+<p align="center"><img src="docs/diagramas/5_rendimento.svg" alt="5. Rendimento (Strategy)" width="640"></p>
+
+#### 6. Juros (Strategy)
+
+Recebido por parâmetro em `ContaRecorrente.calcular_juros_atraso()` e reaproveitado pelo rendimento de taxa fixa.
+
+<p align="center"><img src="docs/diagramas/6_juros.svg" alt="6. Juros (Strategy)" width="384"></p>
+
+#### 7. Correção monetária (Strategy)
+
+Recebida por parâmetro em `Investimento.ganho_real()`. IPCA e INPC são instâncias de `CorrecaoIndiceAcumulado`, não classes.
+
+<p align="center"><img src="docs/diagramas/7_correcao_monetaria.svg" alt="7. Correção monetária (Strategy)" width="456"></p>
+
+#### 8. Fechamento, conciliação e relatório
 
 Classes que consolidam os lançamentos de um período.
 
-![Diagrama de fechamento, conciliação e relatório](docs/diagramas/4_consolidacao.svg)
+<p align="center"><img src="docs/diagramas/8_consolidacao.svg" alt="8. Fechamento, conciliação e relatório" width="640"></p>
 
-> Os diagramas são gerados a partir de `docs/diagramas/gerar.py` com o [Graphviz](https://graphviz.org/). Para alterar um diagrama, edite o script e rode `python docs/diagramas/gerar.py docs/diagramas`.
+> Os diagramas são gerados por `docs/diagramas/gerar.py` com o [Graphviz](https://graphviz.org/). Para alterar um diagrama, edite o script e rode `python docs/diagramas/gerar.py docs/diagramas` (é preciso ter o Graphviz instalado).
 
 ## 1. Primeiros Passos e Ambiente
 
@@ -80,29 +103,7 @@ pip freeze > requirements.txt
 touch financeiro/__init__.py tests/__init__.py
 ```
 
-## 2. Módulo Moeda
-
-### Regras de Negócio de Moeda
-
-1. **Todo valor em reais é `Decimal` com 2 casas.** O sistema aceita `int`, `float`, `str` ou `Decimal` na entrada e converte com `dinheiro()`.
-2. **Conversão pelo texto do número:** `para_decimal()` converte usando `str()`, para não herdar o erro de representação do `float` (`Decimal(0.1)` não é igual a `Decimal("0.1")`). Taxas usam `para_decimal()` sem arredondar, porque têm mais de 2 casas.
-3. **Arredondamento comercial:** `arredondar()` leva para centavos com `ROUND_HALF_UP` (0,005 sobe para 0,01).
-4. **Booleano não é número:** `True`/`False` disparam `TypeError`.
-5. **Formatação única:** `formatar_brl()` (R$ 1.234,56 e - R$ 80,00 para negativos) e `formatar_percentual()` (12,50%). Antes essa formatação estava copiada em quatro classes.
-
-**Arquivo:** [`financeiro/moeda.py`](financeiro/moeda.py)
-
-### Descrições dos Testes Unitários de Moeda
-
-- `test_decimal_evita_o_erro_classico_do_float`: Mostra que em `float` 0,1 + 0,2 não é 0,3, e que na `Conta` o resultado é exato.
-- `test_valores_sao_arredondados_para_centavos_comercialmente`: Valida o arredondamento para centavos.
-- `test_conversao_usa_o_texto_do_numero_e_nao_a_representacao_binaria`: Garante a conversão correta a partir de `float`.
-- `test_booleano_nao_e_aceito_como_valor`: Impede que `True` seja tratado como 1.
-- `test_formatacao_brasileira_de_moeda_e_percentual`: Valida as máscaras de moeda e de percentual.
-
-**Arquivo:** [`tests/test_moeda.py`](tests/test_moeda.py)
-
-## 3. Módulo Categoria
+## 2. Módulo Categoria
 
 ### Regras de Negócio de Categoria
 
@@ -126,7 +127,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_categoria.py`](tests/test_categoria.py)
 
-## 4. Módulo Endereco
+## 3. Módulo Endereco
 
 ### Regras de Negócio de Endereco
 
@@ -151,7 +152,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_endereco.py`](tests/test_endereco.py)
 
-## 5. Módulo Estabelecimento
+## 4. Módulo Estabelecimento
 
 ### Regras de Negócio de Estabelecimento
 
@@ -182,12 +183,12 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_estabelecimento.py`](tests/test_estabelecimento.py)
 
-## 6. Módulo Conta
+## 5. Módulo Conta
 
 ### Regras de Negócio de Conta
 
 1. **Identificação obrigatória:** Toda conta exige um nome não vazio.
-2. **Saldo inicial monetário:** O `saldo_inicial` é opcional, com padrão R$ 0,00, e é guardado como `Decimal`.
+2. **Saldo inicial monetário:** O `saldo_inicial` é opcional, com padrão 0, e é guardado como `Decimal`.
 3. **Movimentações (`creditar` e `debitar`):**
     - Valores devem ser estritamente positivos (`> 0`).
     - `debitar` não permite saldo final negativo (dispara `ValueError`).
@@ -213,10 +214,11 @@ touch financeiro/__init__.py tests/__init__.py
 - `test_erro_transferir_destino_invalido`: Garante que passar algo que não seja uma `Conta` como destino levanta `TypeError`.
 - `test_erro_transferir_saldo_insuficiente_preserva_destino`: Garante que, se a origem não tiver saldo para transferir, a operação é interrompida sem alterar o saldo do destino.
 - `test_formatacao_saldo_brasileiro`: Valida a formatação de moeda brasileira com separador de milhar e centavos.
+- `test_saldo_em_decimal_evita_erro_de_arredondamento_do_float`: Mostra que em `float` 0,1 + 0,2 não é 0,3, e que na `Conta`, com `Decimal`, o resultado é exato.
 
 **Arquivo:** [`tests/test_conta.py`](tests/test_conta.py)
 
-## 7. Módulo Cartão de Crédito e Fatura
+## 6. Módulo Cartão de Crédito e Fatura
 
 ### Regras de Negócio de Cartão e Fatura
 
@@ -232,7 +234,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`financeiro/cartao.py`](financeiro/cartao.py)
 
-## 8. Módulo FormaPagamento (Strategy)
+## 7. Módulo FormaPagamento (Strategy)
 
 ### Regras de Negócio de FormaPagamento
 
@@ -278,7 +280,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_cartao_credito.py`](tests/test_cartao_credito.py)
 
-## 9. Módulo Juros (Strategy)
+## 8. Módulo Juros (Strategy)
 
 ### Regras de Negócio de Juros
 
@@ -286,11 +288,11 @@ touch financeiro/__init__.py tests/__init__.py
 2. **`JurosSimples`:** M = C × (1 + i × n). Os juros incidem sempre sobre o capital inicial.
 3. **`JurosCompostos`:** M = C × (1 + i)ⁿ. Juros sobre juros.
 4. **Validação centralizada:** Capital, taxa e períodos negativos disparam `ValueError`. A validação e o arredondamento ficam na classe base (`calcular_montante`); cada implementação escreve apenas a sua fórmula (`_montante_bruto`).
-5. **Precisão:** Os cálculos usam `Decimal` e arredondam em centavos, com as funções do módulo `moeda`.
+5. **Precisão:** Os cálculos usam `Decimal` e o resultado é arredondado para centavos com `quantize` (arredondamento comercial, `ROUND_HALF_UP`).
 
 **Arquivo:** [`financeiro/juros.py`](financeiro/juros.py)
 
-## 10. Módulo Rendimento (Strategy)
+## 9. Módulo Rendimento (Strategy)
 
 ### Regras de Negócio de Rendimento
 
@@ -304,7 +306,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`financeiro/rendimento.py`](financeiro/rendimento.py)
 
-## 11. Módulo Correção Monetária (Strategy)
+## 10. Módulo Correção Monetária (Strategy)
 
 ### Regras de Negócio de Correção Monetária
 
@@ -329,7 +331,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_estrategias.py`](tests/test_estrategias.py)
 
-## 12. Módulo Lancamento e Especializações (Receita, Despesa, GastoFixo, ContaRecorrente, Investimento)
+## 11. Módulo Lancamento e Especializações (Receita, Despesa, GastoFixo, ContaRecorrente, Investimento)
 
 ### Regras de Negócio de Lançamentos
 
@@ -366,7 +368,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_lancamento.py`](tests/test_lancamento.py)
 
-## 13. Módulo Fechamento
+## 12. Módulo Fechamento
 
 ### Regras de Negócio de Fechamento
 
@@ -391,7 +393,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_fechamento.py`](tests/test_fechamento.py)
 
-## 14. Módulo ConciliadorBancario
+## 13. Módulo ConciliadorBancario
 
 ### Regras de Negócio de ConciliadorBancario
 
@@ -414,7 +416,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_conciliador.py`](tests/test_conciliador.py)
 
-## 15. Módulo RelatorioExtrato
+## 14. Módulo RelatorioExtrato
 
 ### Regras de Negócio de RelatorioExtrato
 
@@ -434,7 +436,7 @@ touch financeiro/__init__.py tests/__init__.py
 
 **Arquivo:** [`tests/test_relatorio.py`](tests/test_relatorio.py)
 
-## 16. Validação Geral
+## 15. Validação Geral
 
 Para verificar a integridade da suíte de testes com todas as novas classes:
 
@@ -442,7 +444,7 @@ Para verificar a integridade da suíte de testes com todas as novas classes:
 pytest -v
 ```
 
-## 17. Decisões de Projeto
+## 16. Decisões de Projeto
 
 ### 1. Suas estratégias de rendimento, juros e correção monetária são interfaces separadas ou a mesma interface reaproveitada? Por quê?
 
@@ -474,7 +476,7 @@ Porque as formas de pagamento têm **comportamentos diferentes** com o dinheiro,
 
 Dinheiro, Pix, débito e transferência têm o **mesmo** efeito (débito imediato) e diferem só na regra de validação da conta. Por isso o débito imediato ficou como comportamento padrão na classe base, e só o `CartaoCredito` sobrescreve `processar`. A variação real de comportamento está no crédito.
 
-## 18. Limitações Conhecidas
+## 17. Limitações Conhecidas
 
 Pontos que ficaram fora desta entrega de forma consciente:
 

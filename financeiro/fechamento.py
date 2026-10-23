@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List
 from financeiro.lancamento import (
     ContaRecorrente,
@@ -8,7 +8,6 @@ from financeiro.lancamento import (
     Lancamento,
     Receita,
 )
-from financeiro.moeda import ZERO, arredondar, formatar_brl
 
 
 class Fechamento:
@@ -39,19 +38,19 @@ class Fechamento:
 
     @property
     def total_receitas(self) -> Decimal:
-        return sum((l.valor for l in self._lancamentos if isinstance(l, Receita)), ZERO)
+        return sum((l.valor for l in self._lancamentos if isinstance(l, Receita)), Decimal("0"))
 
     @property
     def total_despesas(self) -> Decimal:
-        return sum((l.valor for l in self._lancamentos if isinstance(l, Despesa)), ZERO)
+        return sum((l.valor for l in self._lancamentos if isinstance(l, Despesa)), Decimal("0"))
 
     @property
     def total_investimentos_aportados(self) -> Decimal:
-        return sum((l.valor for l in self._lancamentos if isinstance(l, Investimento)), ZERO)
+        return sum((l.valor for l in self._lancamentos if isinstance(l, Investimento)), Decimal("0"))
 
     @property
     def patrimonio_investido_total(self) -> Decimal:
-        return sum((l.saldo_atualizado for l in self._lancamentos if isinstance(l, Investimento)), ZERO)
+        return sum((l.saldo_atualizado for l in self._lancamentos if isinstance(l, Investimento)), Decimal("0"))
 
     @property
     def rendimento_total_acumulado(self) -> Decimal:
@@ -64,8 +63,8 @@ class Fechamento:
     @property
     def taxa_poupanca_percentual(self) -> Decimal:
         if self.total_receitas <= 0:
-            return ZERO
-        return arredondar(self.resultado_liquido / self.total_receitas * 100)
+            return Decimal("0")
+        return (self.resultado_liquido / self.total_receitas * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     @property
     def gastos_fixos(self) -> List[GastoFixo]:
@@ -73,7 +72,7 @@ class Fechamento:
 
     @property
     def total_encargos_gastos_fixos(self) -> Decimal:
-        return sum((g.diferenca_encargos for g in self.gastos_fixos), ZERO)
+        return sum((g.diferenca_encargos for g in self.gastos_fixos), Decimal("0"))
 
     @property
     def contas_recorrentes(self) -> List[ContaRecorrente]:
@@ -87,14 +86,22 @@ class Fechamento:
     def investimentos(self) -> List[Investimento]:
         return [l for l in self._lancamentos if isinstance(l, Investimento)]
 
+    def _formatar_moeda(self, valor: Decimal) -> str:
+        sinal = "-" if valor < 0 else ""
+        valor_abs = abs(valor)
+        texto = f"{valor_abs:,.2f}"
+        texto_br = texto.replace(",", "X").replace(".", ",").replace("X", ".")
+        prefixo = f"{sinal} R$ " if sinal else "R$ "
+        return f"{prefixo}{texto_br}"
+
     @property
     def total_receitas_formatado(self) -> str:
-        return formatar_brl(self.total_receitas)
+        return self._formatar_moeda(self.total_receitas)
 
     @property
     def total_despesas_formatado(self) -> str:
-        return formatar_brl(self.total_despesas)
+        return self._formatar_moeda(self.total_despesas)
 
     @property
     def resultado_liquido_formatado(self) -> str:
-        return formatar_brl(self.resultado_liquido)
+        return self._formatar_moeda(self.resultado_liquido)

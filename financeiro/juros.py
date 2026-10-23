@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
-from financeiro.moeda import Numero, arredondar, dinheiro, para_decimal
 
 
 class EstrategiaJuros(ABC):
@@ -22,26 +21,26 @@ class EstrategiaJuros(ABC):
 
     def calcular_montante(
         self,
-        capital: Numero,
-        taxa: Numero,
-        periodos: Numero,
+        capital: float | Decimal,
+        taxa: float | Decimal,
+        periodos: float | Decimal,
     ) -> Decimal:
-        capital, taxa, periodos = para_decimal(capital), para_decimal(taxa), para_decimal(periodos)
+        capital, taxa, periodos = Decimal(str(capital)), Decimal(str(taxa)), Decimal(str(periodos))
         if capital < 0:
             raise ValueError("O capital não pode ser negativo.")
         if taxa < 0:
             raise ValueError("A taxa de juros não pode ser negativa.")
         if periodos < 0:
             raise ValueError("O número de períodos não pode ser negativo.")
-        return arredondar(self._montante_bruto(capital, taxa, periodos))
+        return self._montante_bruto(capital, taxa, periodos).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     def calcular_juros(
         self,
-        capital: Numero,
-        taxa: Numero,
-        periodos: Numero,
+        capital: float | Decimal,
+        taxa: float | Decimal,
+        periodos: float | Decimal,
     ) -> Decimal:
-        return self.calcular_montante(capital, taxa, periodos) - dinheiro(capital)
+        return self.calcular_montante(capital, taxa, periodos) - Decimal(str(capital))
 
 
 class JurosSimples(EstrategiaJuros):

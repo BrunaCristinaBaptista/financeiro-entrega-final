@@ -1,8 +1,7 @@
 from abc import ABC, abstractmethod
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List
 
-from financeiro.moeda import Numero, arredondar, para_decimal
 
 
 class CorrecaoMonetaria(ABC):
@@ -12,13 +11,13 @@ class CorrecaoMonetaria(ABC):
     informada pelo usuário (ex.: os IPCAs mensais divulgados pelo IBGE).
     """
 
-    def __init__(self, nome_indice: str, variacoes_mensais: List[Numero]) -> None:
+    def __init__(self, nome_indice: str, variacoes_mensais: List[float | Decimal]) -> None:
         if not nome_indice or not nome_indice.strip():
             raise ValueError("O nome do índice é obrigatório.")
         if not variacoes_mensais:
             raise ValueError("Informe pelo menos uma variação mensal do índice.")
         self.nome_indice = nome_indice.strip()
-        self.variacoes_mensais = [para_decimal(v) for v in variacoes_mensais]
+        self.variacoes_mensais = [Decimal(str(v)) for v in variacoes_mensais]
 
     @property
     def descricao(self) -> str:
@@ -28,8 +27,8 @@ class CorrecaoMonetaria(ABC):
     def _fator(self, variacoes: List[Decimal]) -> Decimal:
         pass
 
-    def corrigir(self, valor: Numero, meses: int) -> Decimal:
-        valor = para_decimal(valor)
+    def corrigir(self, valor: float | Decimal, meses: int) -> Decimal:
+        valor = Decimal(str(valor))
         if valor < 0:
             raise ValueError("O valor a corrigir não pode ser negativo.")
         if meses < 0:
@@ -40,12 +39,12 @@ class CorrecaoMonetaria(ABC):
                 f"informados {len(self.variacoes_mensais)}."
             )
         if meses == 0:
-            return arredondar(valor)
-        return arredondar(valor * self._fator(self.variacoes_mensais[:meses]))
+            return valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return (valor * self._fator(self.variacoes_mensais[:meses])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     def percentual_acumulado(self, meses: int) -> Decimal:
         """Variação total no período, em %, para exibir no relatório."""
-        return arredondar((self.corrigir(Decimal("100"), meses) - 100))
+        return (self.corrigir(Decimal("100"), meses) - 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class CorrecaoIndiceAcumulado(CorrecaoMonetaria):
@@ -73,7 +72,7 @@ class CorrecaoSelic(CorrecaoMonetaria):
 
     ACRESCIMO_MES_FINAL = Decimal("0.01")
 
-    def __init__(self, variacoes_mensais: List[Numero]) -> None:
+    def __init__(self, variacoes_mensais: List[float | Decimal]) -> None:
         super().__init__("Selic", variacoes_mensais)
 
     def _fator(self, variacoes: List[Decimal]) -> Decimal:

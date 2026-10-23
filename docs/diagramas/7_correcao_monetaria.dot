@@ -1,0 +1,15 @@
+digraph "7. Correção monetária (Strategy)" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="7. Correção monetária (Strategy)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline ];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "CorrecaoMonetaria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><FONT POINT-SIZE="9">«interface»</FONT><BR/><B>CorrecaoMonetaria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome_indice: str&#160;&#160;<BR ALIGN="LEFT"/>+ variacoes_mensais: list&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ corrigir(valor, meses)&#160;&#160;<BR ALIGN="LEFT"/>+ percentual_acumulado(meses)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CorrecaoIndiceAcumulado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>CorrecaoIndiceAcumulado</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">IPCA, INPC, IGP-M = instâncias&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">fator = Π (1 + vᵢ)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CorrecaoSelic" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>CorrecaoSelic</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">fator = 1 + Σ sᵢ + 1%&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CorrecaoIndiceAcumulado" -> "CorrecaoMonetaria" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "CorrecaoSelic" -> "CorrecaoMonetaria" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "Investimento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>Investimento</B></TD></TR></TABLE>>];
+    "CorrecaoMonetaria" -> "Investimento" [dir=back, arrowtail=vee, style=dashed, label="parâmetro\nem ganho_real()"];
+
+}
