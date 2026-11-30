@@ -1,0 +1,27 @@
+digraph "16. Manipuladores e as portas que eles usam" {
+    graph [rankdir=TB, fontname="Helvetica", fontsize=16, labelloc=t, label="16. Manipuladores e as portas que eles usam",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.2, ranksep=0.4];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "Manipulador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><FONT POINT-SIZE="9">«função ou objeto»</FONT><BR/><B>Manipulador</B></TD></TR></TABLE>>];
+    "RegistrarAuditoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><FONT POINT-SIZE="9">«manipulador · 3 eventos»</FONT><BR/><B>RegistrarAuditoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ __call__(evento)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "AlertarOrcamentoEstourado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><FONT POINT-SIZE="9">«manipulador · 2 eventos»</FONT><BR/><B>AlertarOrcamentoEstourado</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- orcamentos: dict&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ __call__(evento)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Orcamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><FONT POINT-SIZE="9">«domínio»</FONT><BR/><B>Orcamento</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ categoria&#160;&#160;<BR ALIGN="LEFT"/>+ limite_mensal&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ foi_estourado_por(valor, gasto)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RegistroAuditoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><FONT POINT-SIZE="9">«porta · aplicação»</FONT><BR/><B><I>RegistroAuditoria</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ registrar(entrada)&#160;&#160;<BR ALIGN="LEFT"/>+ entradas()&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Notificador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><FONT POINT-SIZE="9">«porta · aplicação»</FONT><BR/><B><I>Notificador</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ notificar(mensagem)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RegistroAuditoriaMemoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><B>RegistroAuditoriaMemoria</B></TD></TR></TABLE>>];
+    "RegistroAuditoriaSQLite" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><B>RegistroAuditoriaSQLite</B></TD></TR></TABLE>>];
+    "NotificadorTerminal" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><B>NotificadorTerminal</B></TD></TR></TABLE>>];
+    "RepositorioLancamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><FONT POINT-SIZE="9">«contrato · domínio»</FONT><BR/><B><I>RepositorioLancamento</I></B></TD></TR></TABLE>>];
+    "Manipulador" -> "RegistrarAuditoria" [dir=back, arrowtail=empty, style=dashed, arrowsize=1.1];
+    "Manipulador" -> "AlertarOrcamentoEstourado" [dir=back, arrowtail=empty, style=dashed, arrowsize=1.1];
+    "RegistrarAuditoria" -> "RegistroAuditoria" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label=""];
+    "AlertarOrcamentoEstourado" -> "Orcamento" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="*", label=""];
+    "AlertarOrcamentoEstourado" -> "Notificador" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label=""];
+    "AlertarOrcamentoEstourado" -> "RepositorioLancamento" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label="soma o mês"];
+    "RegistroAuditoria" -> "RegistroAuditoriaMemoria" [dir=back, arrowtail=empty, arrowsize=1.1];
+    "RegistroAuditoria" -> "RegistroAuditoriaSQLite" [dir=back, arrowtail=empty, arrowsize=1.1];
+    "Notificador" -> "NotificadorTerminal" [dir=back, arrowtail=empty, arrowsize=1.1];
+
+}

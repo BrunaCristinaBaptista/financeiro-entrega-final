@@ -14,6 +14,7 @@ digraph "13. Casos de uso e seus colaboradores" {
     "ConciliarExtrato" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><B>ConciliarExtrato</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ executar(...)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
     "LancarPendenciasDoExtrato" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><B>LancarPendenciasDoExtrato</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ executar(...)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
     "GerarRelatorioMensal" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><B>GerarRelatorioMensal</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ executar(...)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ListarLancamentosDoMes" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><B>ListarLancamentosDoMes</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ executar(...)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
     "RepositorioConta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><FONT POINT-SIZE="9">«contrato · domínio»</FONT><BR/><B><I>RepositorioConta</I></B></TD></TR></TABLE>>];
     "RepositorioLancamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><FONT POINT-SIZE="9">«contrato · domínio»</FONT><BR/><B><I>RepositorioLancamento</I></B></TD></TR></TABLE>>];
     "FabricaLeitor" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«porta · aplicação»</FONT><BR/><B>FabricaLeitor</B></TD></TR></TABLE>>];
@@ -33,6 +34,7 @@ digraph "13. Casos de uso e seus colaboradores" {
     "ConciliarExtrato" -> "RepositorioLancamento" [arrowhead=vee, style=dashed, label=""];
     "LancarPendenciasDoExtrato" -> "RepositorioLancamento" [arrowhead=vee, style=dashed, label=""];
     "GerarRelatorioMensal" -> "RepositorioLancamento" [arrowhead=vee, style=dashed, label=""];
+    "ListarLancamentosDoMes" -> "RepositorioLancamento" [arrowhead=vee, style=dashed, label=""];
     "ImportarExtrato" -> "FabricaLeitor" [arrowhead=vee, style=dashed, label=""];
     "ImportarExtrato" -> "FabricaImportador" [arrowhead=vee, style=dashed, label=""];
     "ConciliarExtrato" -> "ImportarExtrato" [arrowhead=vee, style=dashed, label="reaproveita"];

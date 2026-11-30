@@ -9,6 +9,10 @@ def _normalizar(texto: str) -> str:
     return sem_acento.strip().lower()
 
 
+# Nome público: a classificação automática compara descrições do mesmo jeito.
+normalizar = _normalizar
+
+
 class Categoria:
     _cadastradas: ClassVar[Dict[str, "Categoria"]] = {}
 

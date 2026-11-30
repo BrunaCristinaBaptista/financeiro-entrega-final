@@ -1,24 +1,25 @@
 # Sistema de Gestão Financeira Pessoal (POO II)
 
-## Entrega 4 — Repositórios, persistência e camadas (DATA_DA_ENTREGA)
+## Entrega Final — Eventos, interface e padrão bônus (DATA_DA_ENTREGA)
 
-Nesta entrega os dados passaram a **sobreviver ao programa** e o código foi organizado em **três camadas**:
+Esta é a entrega final: o sistema inteiro, do domínio ao ponto de entrada. O que entrou nesta etapa:
 
-- **Identidade:** `Conta` e `Lancamento` ganharam `id`, atribuído uma única vez por quem os guarda.
-- **Repositórios:** `RepositorioConta` e `RepositorioLancamento` são contratos do **domínio**, com consultas na linguagem do negócio (`listar_por_periodo`, `listar_da_conta`). Há duas implementações na **infraestrutura**, em memória e em **SQLite**, e as duas passam pela **mesma suíte de contrato**.
-- **Reconstituir não é criar:** criar um lançamento credita ou debita a conta. Reler um lançamento do banco não pode movimentar dinheiro de novo, por isso existe `Lancamento.reconstituir(...)`.
-- **Casos de uso:** o `ServicoImportacao` da entrega 3 foi dividido em uma classe por intenção (`RegistrarDespesa`, `ConciliarExtrato`, `GerarRelatorioMensal`...), cada uma com só os colaboradores que usa.
-- **Inversão de dependências:** os contratos de leitor, importador e exportador passaram para a aplicação (`aplicacao/portas.py`); a infraestrutura depende deles, nunca o contrário.
-- **Raiz de composição** (`financeiro/composicao.py`) com duas configurações de armazenamento (memória ou SQLite), e **testes de arquitetura** que verificam a regra de dependência.
+- **Eventos de domínio:** `LancamentoRegistrado`, `LancamentoReclassificado` e `ExtratoConciliado` são fatos imutáveis, com nome no passado. Os casos de uso só **anunciam** o fato, depois de guardar, por um **barramento** (`BarramentoEventos`, porta da aplicação; `BarramentoEmMemoria`, adaptador da infraestrutura).
+- **Dois manipuladores independentes:** `RegistrarAuditoria` (uma linha na trilha para cada fato, **guardada no SQLite**) e `AlertarOrcamentoEstourado` (avisa quando uma despesa faz uma categoria passar do limite do mês). Quem reage a quê é decidido num lugar só, a raiz de composição.
+- **Reação que falha é isolada e registrada:** se o alerta falhar, a despesa continua guardada, quem a registrou não recebe erro, e a falha fica na auditoria e no log.
+- **Atomicidade:** registrar um lançamento grava o lançamento **e** o novo saldo numa **transação só** (`TransacaoSQLite`). Na entrega 4 eram duas gravações separadas; isso era uma limitação conhecida e foi resolvido.
+- **Padrão bônus, Chain of Responsibility:** os movimentos que só estavam no extrato deixaram de entrar todos como "A Classificar". Uma corrente de regras (o que você já decidiu antes → palavras-chave → "A Classificar") escolhe a categoria.
+- **Camada de entrada:** `financeiro/entrada/` com um **cenário fixo** e um **menu de terminal**. O `main.py` escolhe entre os dois, e nenhum deles conhece a infraestrutura.
 
 ```
 financeiro/
-├── composicao.py          # raiz de composição (fora das camadas)
-├── dominio/               # o que o negócio é: entidades, regras, estratégias, contratos dos repositórios
-├── aplicacao/             # o que o sistema faz: casos de uso, portas (contratos de saída), relatório
+├── composicao.py          # raiz de composição: monta tudo, inscreve os manipuladores, monta a corrente
+├── dominio/               # o que o negócio é: entidades, regras, estratégias, eventos, orçamento, classificação
+├── aplicacao/             # o que o sistema faz: casos de uso, manipuladores, portas, relatório
 │   └── casos_de_uso/
-└── infraestrutura/        # como fala com o mundo: leitores, importadores, exportação, repositórios
-main.py                    # interface: cenário fixo de outubro/2026 (fora das camadas)
+├── infraestrutura/        # como fala com o mundo: arquivos, SQLite, barramento, auditoria, terminal
+└── entrada/               # quem usa o sistema: cenários com dados fixos e menu de terminal
+main.py                    # o arquivo que se executa: lê os argumentos e chama a entrada
 ```
 
 ### Como executar
@@ -26,15 +27,16 @@ main.py                    # interface: cenário fixo de outubro/2026 (fora das 
 A pasta `dados/` tem extratos de exemplo (fictícios) de outubro/2026: Nubank em CSV e JSON, e Banco do Brasil em OFX.
 
 ```bash
-python main.py                          # SQLite em financeiro.db, relatório HTML em saida/
-python main.py                          # de novo: os dados já estão no banco, nada é cadastrado outra vez
-python main.py --lancar-pendencias      # lança o que só estava no extrato, como "A Classificar"
-python main.py                          # de novo: agora tudo do extrato está conciliado
-python main.py --armazenamento memoria  # nada é guardado: toda execução começa do zero
-python main.py --formato md             # relatório em Markdown (ou csv)
+python main.py                              # cenário de outubro/2026, SQLite em financeiro.db, relatório em saida/
+python main.py                              # de novo: os dados e a auditoria já estão no banco
+python main.py --lancar-pendencias          # lança o que só estava no extrato, já classificado pela corrente
+python main.py --cenario falha-no-alerta    # uma reação que falha (roda num banco em memória)
+python main.py menu                         # menu de terminal, sobre o mesmo financeiro.db
+python main.py --armazenamento memoria      # nada é guardado: toda execução começa do zero
+python main.py --help                       # todas as opções
 ```
 
-Na primeira execução: saldo de R$ 3.844,80, **6 movimentos conciliados** (inclusive um Pix que compensou um dia depois), **3 no extrato e não lançados** (farmácia, pagamento de fatura e tarifa) e **1 lançado e não encontrado no banco** (uma venda ainda não paga). Para começar do zero, apague o arquivo `financeiro.db`.
+Na primeira execução: o alerta de orçamento dispara (a conta de luz faz a Moradia passar de R$ 1.400,00), o saldo fica em R$ 3.844,80, **6 movimentos são conciliados**, **3 estão no extrato e não foram lançados** (farmácia, pagamento de fatura e tarifa) e **1 foi lançado e não está no banco** (uma venda ainda não paga). No fim aparece a trilha de auditoria. Na segunda execução nada é cadastrado de novo, o alerta não se repete e a trilha continua lá. Com `--lancar-pendencias`, os 3 movimentos entram já classificados (Saúde, Cartão de Crédito e Tarifas Bancárias). Para começar do zero, apague o arquivo `financeiro.db`.
 
 **Mapeamento Semântico dos Relacionamentos**
 
@@ -52,6 +54,13 @@ Na primeira execução: saldo de R$ 3.844,80, **6 movimentos conciliados** (incl
 - **Agregação (`RepositorioLancamentoSQLite` ◇→ `RepositorioConta`):** O repositório de lançamentos recebe o de contas para reconstituir a conta de cada lançamento.
 - **Realização (repositórios em memória e SQLite ⇢ contratos do domínio; leitores, importadores e fábricas ⇢ portas da aplicação):** A infraestrutura implementa abstrações que pertencem a quem as usa.
 - **Dependência (`CriadorLeitor` ⇢ `Leitor`, `CriadorImportador` ⇢ `Importador`, `ExportadorX` ⇢ `DocumentoX`):** As factories só criam e devolvem o objeto; não guardam referência a ele.
+- **Dependência (casos de uso ⇢ `BarramentoEventos`, `Transacao`):** Os casos de uso de registro recebem o barramento para anunciar o fato e a transação para gravar tudo junto.
+- **Dependência (casos de uso ⇢ eventos):** O caso de uso cria o evento (`LancamentoRegistrado.de(lancamento)`) e o entrega ao barramento; não guarda referência.
+- **Agregação (`BarramentoEmMemoria` ◇→ manipuladores):** O barramento guarda, por tipo de evento, a lista de quem se inscreveu. Os manipuladores existem fora dele e são inscritos pela raiz de composição.
+- **Agregação (`RegistrarAuditoria` ◇→ `RegistroAuditoria`; `AlertarOrcamentoEstourado` ◇→ `Notificador`, `Orcamento`, `RepositorioLancamento`):** Cada manipulador recebe pelo construtor só o que usa.
+- **Associação reflexiva (`RegraDeClassificacao` → `RegraDeClassificacao`, 0..1):** Cada elo da corrente guarda o próximo.
+- **Agregação (`PorHistorico` ◇→ `RepositorioLancamento`; `LancarPendenciasDoExtrato` ◇→ `RegraDeClassificacao`):** O elo do histórico consulta o que já está guardado; o caso de uso recebe só o primeiro elo.
+- **Dependência (`Menu`, cenários ⇢ `Aplicacao`):** A entrada recebe o sistema montado e só chama os casos de uso.
 - **Agregação (`ConciliadorBancario` ◇→ `ItemExtrato`, `MovimentoBancario`):** O conciliador recebe os itens do extrato e os movimentos do sistema para confrontá-los.
 - **Composição (`ResultadoConciliacao` ◆→ `ParConciliado`):** Os pares conciliados só existem dentro do resultado.
 - **Realização (`Lancamento`, `Fatura` ⇢ `MovimentoBancario`):** Os dois cumprem o mesmo contrato (`valor`, `sinal`, `data_movimento_bancario`, `descricao`) sem herdar de uma classe em comum.
@@ -69,18 +78,41 @@ Na primeira execução: saldo de R$ 3.844,80, **6 movimentos conciliados** (incl
     - `RepositorioLancamento` ← `RepositorioLancamentoMemoria`, `RepositorioLancamentoSQLite`
     - `ExportadorRelatorio` ← `ExportadorCSV`, `ExportadorHTML`, `ExportadorMarkdown`
     - `Documento` ← `DocumentoCSV`, `DocumentoHTML`, `DocumentoMarkdown`
+    - `BarramentoEventos` ← `BarramentoEmMemoria`
+    - `RegistroAuditoria` ← `RegistroAuditoriaMemoria`, `RegistroAuditoriaSQLite`
+    - `Notificador` ← `NotificadorTerminal`, `CanalDeAlertasForaDoAr` (simulação do cenário de falha)
+    - `Transacao` ← `TransacaoMemoria`, `TransacaoSQLite`
+    - `RegraDeClassificacao` ← `PorHistorico`, `PorPalavraChave`, `CategoriaProvisoria`
 
 ### Diagramas de classes
 
-O sistema está dividido em diagramas pequenos, um por assunto, para caberem na tela e na impressão. Os três primeiros são os novos desta entrega. Cada área tem uma cor, e uma classe com **borda tracejada** é detalhada em outro diagrama (aparece só para mostrar a ligação). Os números em vermelho são a **multiplicidade**: `1` (exatamente um), `0..1` (um ou nenhum), `*` (vários).
+O sistema está dividido em diagramas pequenos, um por assunto, para caberem na tela e na impressão. Os quatro primeiros são os novos (ou refeitos) desta entrega. Cada área tem uma cor, e uma classe com **borda tracejada** é detalhada em outro diagrama (aparece só para mostrar a ligação). Os números em vermelho são a **multiplicidade**: `1` (exatamente um), `0..1` (um ou nenhum), `*` (vários).
 
 <p align="center"><img src="docs/diagramas/0_legenda.svg" alt="Legenda dos tipos de relacionamento" width="484"></p>
 
-#### 14. Camadas e regra de dependência
+#### 14. Quatro camadas e a regra de dependência
 
-A visão geral da entrega 4: as dependências apontam para dentro. O domínio não conhece ninguém; a aplicação conhece o domínio; a infraestrutura implementa os contratos das duas. A raiz de composição e o `main.py` ficam fora das camadas.
+A visão geral: as dependências apontam para dentro. O domínio não conhece ninguém; a aplicação conhece o domínio; a infraestrutura implementa os contratos das duas. A entrada chama os casos de uso e recebe o sistema montado da raiz de composição, sem conhecer a infraestrutura.
 
-<p align="center"><img src="docs/diagramas/14_camadas.svg" alt="14. Camadas e regra de dependência" width="640"></p>
+<p align="center"><img src="docs/diagramas/14_camadas.svg" alt="14. Quatro camadas e a regra de dependência" width="460"></p>
+
+#### 15. Eventos e barramento
+
+Os casos de uso criam o fato e o entregam ao barramento. Eles não sabem quem vai reagir.
+
+<p align="center"><img src="docs/diagramas/15_eventos.svg" alt="15. Eventos e barramento" width="590"></p>
+
+#### 16. Manipuladores
+
+Cada reação é um manipulador pequeno, que recebe pelo construtor só as portas que usa.
+
+<p align="center"><img src="docs/diagramas/16_manipuladores.svg" alt="16. Manipuladores" width="640"></p>
+
+#### 17. Classificação do extrato (Chain of Responsibility)
+
+O padrão bônus. Cada elo tenta classificar e, se não souber, passa ao próximo; o último sempre decide.
+
+<p align="center"><img src="docs/diagramas/17_classificacao.svg" alt="17. Classificação do extrato (Chain of Responsibility)" width="640"></p>
 
 #### 12. Repositórios
 
@@ -171,13 +203,13 @@ source .venv/bin/activate
 pip install pytest
 pip freeze > requirements.txt
 touch financeiro/__init__.py tests/__init__.py
-mkdir -p financeiro/dominio financeiro/aplicacao/casos_de_uso financeiro/infraestrutura dados
-mkdir -p tests/dominio tests/aplicacao tests/infraestrutura
-touch financeiro/{dominio,aplicacao,aplicacao/casos_de_uso,infraestrutura}/__init__.py
-touch tests/{dominio,aplicacao,infraestrutura}/__init__.py
+mkdir -p financeiro/dominio financeiro/aplicacao/casos_de_uso financeiro/infraestrutura financeiro/entrada dados
+mkdir -p tests/dominio tests/aplicacao tests/infraestrutura tests/entrada
+touch financeiro/{dominio,aplicacao,aplicacao/casos_de_uso,infraestrutura,entrada}/__init__.py
+touch tests/{dominio,aplicacao,infraestrutura,entrada}/__init__.py
 ```
 
-Os testes seguem as mesmas pastas das camadas (`tests/dominio`, `tests/aplicacao`, `tests/infraestrutura`).
+Os testes seguem as mesmas pastas das camadas (`tests/dominio`, `tests/aplicacao`, `tests/infraestrutura`, `tests/entrada`). O `tests/conftest.py` limpa o cadastro de categorias antes de cada teste.
 
 ## 2. Módulo Categoria
 
@@ -674,18 +706,22 @@ Os testes seguem as mesmas pastas das camadas (`tests/dominio`, `tests/aplicacao
     | Caso de uso | Colaboradores |
     |---|---|
     | `CadastrarConta`, `ListarContas` | `RepositorioConta` |
-    | `RegistrarReceita`, `RegistrarDespesa`, `AplicarInvestimento` | `RepositorioConta`, `RepositorioLancamento` |
-    | `ReclassificarLancamento` | `RepositorioLancamento` |
+    | `RegistrarReceita`, `RegistrarDespesa`, `AplicarInvestimento` | `RepositorioConta`, `RepositorioLancamento`, `Transacao`, `BarramentoEventos` |
+    | `ReclassificarLancamento` | `RepositorioLancamento`, `BarramentoEventos` |
+    | `ListarLancamentosDoMes` | `RepositorioLancamento` |
     | `ImportarExtrato` | `FabricaLeitor`, `FabricaImportador` |
-    | `ConciliarExtrato` | `ImportarExtrato`, `RepositorioConta`, `RepositorioLancamento` |
-    | `LancarPendenciasDoExtrato` | `RepositorioConta`, `RepositorioLancamento` |
+    | `ConciliarExtrato` | `ImportarExtrato`, `RepositorioConta`, `RepositorioLancamento`, `BarramentoEventos` |
+    | `LancarPendenciasDoExtrato` | `RepositorioConta`, `RepositorioLancamento`, `RegraDeClassificacao`, `Transacao`, `BarramentoEventos` |
     | `GerarRelatorioMensal` | `RepositorioLancamento`, `Exportador` |
+    | `ListarAuditoria` | `RegistroAuditoria` |
 
-3. **O saldo novo é guardado junto:** criar um lançamento altera o saldo da conta (regra do domínio), então `RegistrarReceita`, `RegistrarDespesa`, `AplicarInvestimento` e `LancarPendenciasDoExtrato` atualizam também a conta.
+3. **O saldo novo é guardado junto, na mesma transação:** criar um lançamento altera o saldo da conta (regra do domínio), então `RegistrarReceita`, `RegistrarDespesa`, `AplicarInvestimento` e `LancarPendenciasDoExtrato` atualizam também a conta, dentro de um `with transacao:` (ver a seção 24). Os três primeiros compartilham esse ciclo numa classe base interna, `_RegistrarLancamento`.
 4. **`ConciliarExtrato`** reaproveita `ImportarExtrato` em vez de receber as duas fábricas: conciliar pressupõe importar, e a forma de importar continua num lugar só. Ele consulta `listar_da_conta` e recusa carteira física (não tem extrato).
-5. **`LancarPendenciasDoExtrato`** registra o que só estava no extrato na categoria provisória "A Classificar", para depois ser corrigido com `ReclassificarLancamento`.
+5. **`LancarPendenciasDoExtrato`** registra o que só estava no extrato. A categoria de cada movimento vem da corrente de classificação injetada (seção 25); o que nenhuma regra souber classificar entra em "A Classificar". Devolve, para cada um, o lançamento e a regra que decidiu (`PendenciaLancada`).
 6. **`GerarRelatorioMensal`** monta o `Fechamento` com `listar_por_periodo` e entrega o `RelatorioExtrato` ao exportador.
-7. **Portas (`aplicacao/portas.py`):** os contratos que a aplicação exige do mundo externo, escritos por ela. `Leitor` e `Importador` são `ABC` (a infraestrutura herda deles); `FabricaLeitor`, `FabricaImportador` e `Exportador` são `Protocol` (a aplicação só descreve o formato; um dublê de teste serve sem herança).
+7. **Portas (`aplicacao/portas.py`):** os contratos que a aplicação exige do mundo externo, escritos por ela. `Leitor` e `Importador` são `ABC` (a infraestrutura herda deles); `FabricaLeitor`, `FabricaImportador` e `Exportador` são `Protocol` (a aplicação só descreve o formato; um dublê de teste serve sem herança). Nesta entrega entraram `Transacao`, `BarramentoEventos`, `RegistroAuditoria` e `Notificador`, todas `ABC`.
+8. **Consultas também são casos de uso:** `ListarLancamentosDoMes` e `ListarAuditoria` existem para o menu não precisar chamar repositório nenhum.
+9. **Quem publica e quando:** todo caso de uso que muda um lançamento publica o fato **depois** de a transação confirmar. `ReclassificarLancamento` não publica nada se a categoria não mudou.
 
 **Arquivo:** [`financeiro/aplicacao/portas.py`](financeiro/aplicacao/portas.py)
 
@@ -696,6 +732,8 @@ Os testes seguem as mesmas pastas das camadas (`tests/dominio`, `tests/aplicacao
 **Arquivo:** [`financeiro/aplicacao/casos_de_uso/extrato.py`](financeiro/aplicacao/casos_de_uso/extrato.py)
 
 **Arquivo:** [`financeiro/aplicacao/casos_de_uso/relatorio_mensal.py`](financeiro/aplicacao/casos_de_uso/relatorio_mensal.py)
+
+**Arquivo:** [`financeiro/aplicacao/casos_de_uso/auditoria.py`](financeiro/aplicacao/casos_de_uso/auditoria.py)
 
 ### Descrições dos Testes dos Casos de Uso
 
@@ -713,29 +751,43 @@ Rodam contra as duas configurações de armazenamento (fixtures `app` e `repos`)
     - `test_gerar_relatorio_mensal_usa_so_os_lancamentos_do_mes`: Um `ExportadorEspiao` registra o relatório em vez de gravar arquivo.
 - `test_conciliar_o_extrato_de_exemplo`, `test_conciliar_carteira_fisica_falha` e `test_lancar_pendencias_e_conciliar_de_novo_fica_tudo_conciliado`.
 - `test_gerar_relatorio_mensal_grava_o_arquivo`.
+- **Quem publica (com um `BarramentoEspiao`, sem nenhum manipulador):**
+    - `test_registrar_publica_lancamento_registrado_depois_de_guardar`: O espião relê o lançamento do repositório no momento em que recebe o evento. Se o fato fosse anunciado antes de guardado, a leitura falharia.
+    - `test_os_tres_registros_publicam_o_tipo_certo`, `test_despesa_recusada_nao_publica_nada` e `test_reclassificar_publica_o_fato_so_quando_a_categoria_muda`.
+    - `test_conciliar_publica_extrato_conciliado` e `test_lancar_pendencias_usa_o_classificador_injetado_e_publica_um_evento_por_lancamento`.
+- **Atomicidade (só o SQLite desfaz):**
+    - `test_sqlite_lancamento_e_saldo_sao_gravados_juntos_ou_nada`: Um repositório de contas que falha no `atualizar` simula uma queda entre as duas gravações; o lançamento já inserido é desfeito e nenhum evento sai.
+    - `test_sqlite_lancar_pendencias_e_tudo_ou_nada`: Uma regra que falha no segundo item desfaz o primeiro.
+- `test_listar_lancamentos_do_mes` e `test_listar_auditoria_mostra_os_fatos_na_ordem`: As consultas.
 
 **Arquivo:** [`tests/aplicacao/test_casos_de_uso.py`](tests/aplicacao/test_casos_de_uso.py)
 
-## 20. Módulo Raiz de Composição e Ponto de Entrada
+## 20. Módulo Raiz de Composição
 
 ### Regras de Negócio da Composição
 
-1. **`montar_aplicacao(armazenamento, caminho_banco, formato_relatorio)`** (`financeiro/composicao.py`) é o único lugar que conhece as três camadas e escolhe as peças concretas. Fica fora das camadas porque precisa enxergar todas.
-2. **Duas configurações de armazenamento:** `"memoria"` ou `"sqlite"` (com `caminho_banco`: `":memory:"` ou um arquivo). Trocar uma pela outra muda só a montagem.
-3. **Devolve uma `Aplicacao`**, um objeto com os casos de uso prontos. Quem está de fora (o `main.py`, os testes) só vê isso. `fechar()` libera a conexão com o banco.
-4. **Configuração desconhecida** (armazenamento ou formato de relatório) dispara `ValueError` listando as opções.
-5. **`main.py`** fica na raiz do projeto, fora das camadas, e só chama casos de uso. Na primeira execução cadastra o cenário de outubro/2026; nas seguintes, encontra os dados no banco.
+1. **`montar_aplicacao(...)`** (`financeiro/composicao.py`) é o único lugar que conhece todas as camadas e escolhe as peças concretas. Fica fora das camadas porque precisa enxergar todas.
+2. **Duas configurações de armazenamento:** `"memoria"` ou `"sqlite"` (com `caminho_banco`: `":memory:"` ou um arquivo). No SQLite, repositórios, transação e auditoria compartilham **uma** conexão e **uma** `TransacaoSQLite`: é o que permite agrupar gravações de repositórios diferentes.
+3. **Quem reage a cada fato é decidido aqui:** `RegistrarAuditoria` é inscrito nos três eventos; `AlertarOrcamentoEstourado`, em `LancamentoRegistrado` e `LancamentoReclassificado`. Os casos de uso não sabem disso.
+4. **O que fazer quando uma reação falha também é decidido aqui:** o barramento é criado com `ao_falhar`, que escreve `FALHA: <manipulador> não tratou <evento> (<erro>)` na auditoria e no log (`registrar_falha`, por padrão um *warning* do `logging`).
+5. **A corrente de classificação é montada aqui:** `PorHistorico` → `PorPalavraChave(PALAVRAS_CHAVE)` → `CategoriaProvisoria`. Mudar uma regra ou a ordem muda só este arquivo.
+6. **Parâmetros:** `orcamentos` ({categoria: limite mensal}), `notificador` (por padrão, o terminal), `registrar_falha` e `saida_alertas` (por onde o terminal escreve os alertas, para o `main.py` e os testes poderem redirecionar).
+7. **Devolve uma `Aplicacao`**, a bandeja com os casos de uso prontos, mais o `barramento` (para um teste ou uma demonstração inscreverem uma reação nova). `fechar()` libera a conexão.
+8. **Configuração desconhecida ou inválida** (armazenamento, formato de relatório, orçamento com limite zero) dispara `ValueError`.
 
 **Arquivo:** [`financeiro/composicao.py`](financeiro/composicao.py)
 
-**Arquivo:** [`main.py`](main.py)
-
 ### Descrições dos Testes da Composição
 
-- `test_aplicacao_montada_executa_o_fluxo_completo`: Teste parametrizado (memória e SQLite) com o cenário inteiro do `main.py`.
-- `test_com_sqlite_em_arquivo_os_dados_sobrevivem_a_uma_nova_montagem` / `test_em_memoria_uma_nova_montagem_comeca_vazia`: A diferença entre as duas configurações.
-- `test_configuracao_desconhecida_e_recusada`.
-- `test_main_rodado_duas_vezes_nao_cadastra_de_novo` / `test_main_com_lancar_pendencias_concilia_tudo_na_execucao_seguinte`: Rodar o programa duas vezes, com arquivo real.
+- `test_aplicacao_montada_executa_o_fluxo_completo`: Parametrizado (memória e SQLite) com o cenário de outubro inteiro.
+- `test_com_sqlite_em_arquivo_os_dados_sobrevivem_a_uma_nova_montagem` / `test_em_memoria_uma_nova_montagem_comeca_vazia`: A diferença entre as duas configurações; no SQLite, a auditoria também sobrevive.
+- `test_configuracao_desconhecida_ou_invalida_e_recusada`.
+- **Eventos de ponta a ponta:**
+    - `test_o_alerta_de_orcamento_sai_uma_vez_pelo_canal_configurado`.
+    - `test_nova_reacao_entra_sem_tocar_nos_casos_de_uso`: Uma função anônima inscrita no barramento passa a receber os lançamentos; nenhum caso de uso foi aberto.
+    - `test_reacao_que_falha_e_isolada_e_registrada`: Parametrizado. O canal de alertas cai; a despesa continua guardada, o saldo mudou, a auditoria tem o lançamento **e** a linha de `FALHA`, e o log recebeu a mesma mensagem.
+    - `test_a_falha_de_uma_reacao_nao_impede_as_seguintes`.
+- `test_a_classificacao_que_voce_corrigiu_vale_no_proximo_extrato_mesmo_depois_de_reiniciar`: A tarifa de outubro entra como "Tarifas Bancárias" (palavra-chave); a pessoa reclassifica como "Assinaturas"; o programa é fechado e aberto de novo; a tarifa de novembro já entra como "Assinaturas" (histórico).
 
 **Arquivo:** [`tests/test_composicao.py`](tests/test_composicao.py)
 
@@ -745,15 +797,179 @@ Rodam contra as duas configurações de armazenamento (fixtures `app` e `repos`)
 
 Os testes leem o código com `ast`, sem importar nada, e conferem quem importa quem:
 
-1. `test_dominio_nao_conhece_as_outras_camadas`: o domínio não importa aplicação, infraestrutura nem a raiz de composição.
-2. `test_aplicacao_nao_conhece_a_infraestrutura`: a aplicação não importa infraestrutura nem a raiz de composição.
-3. `test_infraestrutura_nao_conhece_a_raiz_de_composicao`.
-4. `test_dominio_e_aplicacao_nao_falam_com_banco_nem_com_arquivos`: domínio e aplicação não importam `sqlite3`, `csv` nem `json`.
-5. `test_nao_ha_modulos_soltos_alem_da_raiz_de_composicao`: todo arquivo do pacote mora numa das três camadas; só `composicao.py` fica de fora.
+1. `test_dominio_nao_conhece_as_outras_camadas`: o domínio não importa aplicação, infraestrutura, entrada nem a raiz de composição.
+2. `test_aplicacao_nao_conhece_a_infraestrutura`: a aplicação não importa infraestrutura, entrada nem a raiz de composição.
+3. `test_infraestrutura_nao_conhece_a_raiz_de_composicao`: nem a entrada.
+4. `test_entrada_nao_conhece_a_infraestrutura`: a entrada pede o sistema montado à raiz de composição; quem conhece as peças concretas é ela.
+5. `test_nenhuma_camada_interna_importa_a_entrada`.
+6. `test_main_so_conhece_a_composicao_e_a_entrada`: o `main.py` não importa domínio, aplicação nem infraestrutura.
+7. `test_dominio_e_aplicacao_nao_falam_com_banco_nem_com_arquivos`: domínio e aplicação não importam `sqlite3`, `csv`, `json` nem `logging`.
+8. `test_nao_ha_modulos_soltos_alem_da_raiz_de_composicao`: todo arquivo do pacote mora numa das quatro camadas; só `composicao.py` fica de fora.
 
 **Arquivo:** [`tests/test_arquitetura.py`](tests/test_arquitetura.py)
 
-## 22. Validação Geral
+## 22. Módulo Eventos de Domínio e Barramento
+
+### Regras de Negócio dos Eventos
+
+1. **Um evento é um fato:** nome no passado, `@dataclass(frozen=True)`, mora no **domínio** (`dominio/eventos.py`), porque "o lançamento foi registrado" é uma afirmação sobre o negócio.
+2. **Os três fatos:**
+    - `LancamentoRegistrado`: um lançamento foi guardado e o saldo já mudou. Traz `lancamento_id`, `conta_id`, `tipo`, `e_despesa`, `valor`, `data`, `categoria` e `descricao`.
+    - `LancamentoReclassificado`: um lançamento guardado mudou de categoria. Traz a categoria anterior e a nova.
+    - `ExtratoConciliado`: o extrato de uma conta foi conferido num período. Traz o banco, o período, o status e as contagens.
+3. **Carregam identificadores e valores, não objetos** (ver a pergunta 3 da Entrega Final). Os métodos de classe `de(...)` montam o evento a partir do objeto do domínio.
+4. **Só vira evento o que já foi guardado:** `LancamentoRegistrado.de(lancamento)` recusa um lançamento sem `id`.
+5. **Barramento (`BarramentoEventos`, porta da aplicação):** `inscrever(tipo, manipulador)` e `publicar(evento)`. Quem publica não conhece quem assina.
+6. **`BarramentoEmMemoria` (infraestrutura):** síncrono (`publicar` só volta depois de todos os manipuladores), assinatura pelo **tipo exato**, na ordem de inscrição. Sem `ao_falhar`, o erro de um manipulador **sobe** e os seguintes não rodam; com `ao_falhar`, o erro vai para essa função e os seguintes continuam. O padrão é propagar: ninguém tem uma falha engolida sem ter pedido.
+7. **Um manipulador é qualquer coisa que se chame com o evento:** uma função ou um objeto com `__call__`.
+
+**Arquivo:** [`financeiro/dominio/eventos.py`](financeiro/dominio/eventos.py)
+
+**Arquivo:** [`financeiro/aplicacao/portas.py`](financeiro/aplicacao/portas.py)
+
+**Arquivo:** [`financeiro/infraestrutura/barramento_em_memoria.py`](financeiro/infraestrutura/barramento_em_memoria.py)
+
+### Descrições dos Testes dos Eventos e do Barramento
+
+- `test_lancamento_registrado_copia_os_dados_do_lancamento` / `test_receita_nao_e_despesa_e_subclasse_de_despesa_e`.
+- `test_evento_e_imutavel`: Atribuir a um campo lança `FrozenInstanceError`.
+- `test_o_fato_nao_muda_quando_o_lancamento_muda_depois`: Reclassificar o lançamento depois não reescreve o evento.
+- `test_lancamento_sem_id_nao_vira_evento`, `test_lancamento_reclassificado_guarda_a_categoria_anterior_e_a_nova` e `test_extrato_conciliado_resume_o_resultado`.
+- Barramento: `test_entrega_a_quem_se_inscreveu_no_tipo_na_ordem_de_inscricao`, `test_assinatura_e_pelo_tipo_exato`, `test_publicar_sem_inscritos_nao_faz_nada` e `test_um_manipulador_pode_inscrever_outro_sem_alterar_a_entrega_em_curso`.
+- As duas posturas: `test_sem_ao_falhar_o_erro_sobe_e_os_seguintes_nao_rodam`, `test_com_ao_falhar_os_seguintes_continuam` e `test_ao_falhar_recebe_o_evento_o_manipulador_e_o_erro`.
+
+**Arquivo:** [`tests/dominio/test_eventos.py`](tests/dominio/test_eventos.py)
+
+**Arquivo:** [`tests/infraestrutura/test_barramento_em_memoria.py`](tests/infraestrutura/test_barramento_em_memoria.py)
+
+## 23. Módulo Manipuladores, Orçamento e Auditoria
+
+### Regras de Negócio dos Manipuladores
+
+1. **`RegistrarAuditoria`** reage a **qualquer** fato e escreve uma linha legível no `RegistroAuditoria`, começando pelo nome do evento (ex.: `LancamentoRegistrado: lançamento 3 (Despesa) de R$ 215,30 em 05/10/2026, conta 1, categoria Moradia`). É uma ideia só ("registre o que acontece") num lugar só.
+2. **`AlertarOrcamentoEstourado`** reage a `LancamentoRegistrado` e `LancamentoReclassificado`. Se o lançamento é uma despesa de uma categoria com orçamento, soma de novo, no repositório, as despesas daquela categoria no mês (o evento é publicado depois de guardar, então a soma já o inclui) e avisa pelo `Notificador`.
+3. **Avisa só uma vez:** o alerta sai só para a despesa que **cruzou** o limite (`Orcamento.foi_estourado_por`). Sem isso, cada despesa depois do estouro repetiria o mesmo aviso.
+4. **Os manipuladores não engolem erros:** se o notificador falhar, a exceção sobe. Quem decide isolar é o barramento, configurado na raiz de composição.
+5. **`Orcamento` (domínio):** categoria e limite mensal, os dois obrigatórios, limite maior que zero. Gastar exatamente o limite não estoura.
+6. **`RegistroAuditoria` (porta):** `registrar(entrada)` e `entradas()`. Entrada vazia é recusada; `entradas()` devolve uma cópia.
+7. **Duas implementações:** em memória e em **SQLite** (tabela `auditoria`, com o momento de cada linha, dado por um relógio injetado). A trilha é persistida de propósito: a linha de `FALHA` é o único sinal de que uma reação ficou pela metade.
+8. **`Notificador` (porta) e `NotificadorTerminal`:** escreve `[ALERTA] <mensagem>` numa função injetada (por padrão, `print`).
+
+**Arquivo:** [`financeiro/aplicacao/manipuladores.py`](financeiro/aplicacao/manipuladores.py)
+
+**Arquivo:** [`financeiro/dominio/orcamento.py`](financeiro/dominio/orcamento.py)
+
+**Arquivo:** [`financeiro/infraestrutura/auditoria.py`](financeiro/infraestrutura/auditoria.py)
+
+**Arquivo:** [`financeiro/infraestrutura/notificacao.py`](financeiro/infraestrutura/notificacao.py)
+
+### Descrições dos Testes dos Manipuladores
+
+Cada manipulador é testado **sozinho**, recebendo um evento montado à mão, sem barramento nem caso de uso.
+
+- `test_auditoria_escreve_uma_linha_com_o_nome_do_evento`, `test_auditoria_serve_aos_tres_tipos_de_evento` e `test_descrever_um_evento_desconhecido_nao_quebra`.
+- `test_avisa_uma_vez_quando_a_despesa_cruza_o_limite`: R$ 1.200 não avisa; R$ 215,30 cruza o limite e avisa; R$ 50 depois não repete.
+- `test_so_soma_despesas_da_mesma_categoria_e_do_mesmo_mes`, `test_ignora_receita_e_categoria_sem_orcamento` e `test_reclassificar_para_a_categoria_pode_estourar`.
+- `test_a_falha_do_notificador_sobe_para_quem_chamou`.
+- Orçamento: `test_orcamento_invalido_e_recusado`, `test_limite_vira_decimal_exato`, `test_gastar_exatamente_o_limite_nao_estoura`, `test_so_o_lancamento_que_cruza_o_limite_estoura_o_orcamento` e `test_mensagem_de_estouro_em_reais`.
+- **Contrato do registro de auditoria (memória e SQLite):** `test_comeca_vazio`, `test_devolve_as_entradas_na_ordem`, `test_alterar_a_lista_devolvida_nao_altera_a_trilha` e `test_entrada_vazia_e_recusada`. Só no SQLite: `test_trilha_sobrevive_ao_reinicio_do_programa` e `test_guarda_o_momento_pelo_relogio_injetado`.
+- `test_notificador_terminal_marca_a_mensagem_como_alerta`.
+
+**Arquivo:** [`tests/aplicacao/test_manipuladores.py`](tests/aplicacao/test_manipuladores.py)
+
+**Arquivo:** [`tests/dominio/test_orcamento.py`](tests/dominio/test_orcamento.py)
+
+**Arquivo:** [`tests/infraestrutura/test_auditoria_e_transacao.py`](tests/infraestrutura/test_auditoria_e_transacao.py)
+
+## 24. Módulo Transação
+
+### Regras de Negócio da Transação
+
+1. **`Transacao` (porta da aplicação)** é usada com `with transacao:`. Tudo o que for gravado dentro do bloco fica, ou nada fica.
+2. **`TransacaoSQLite`** pode ser aninhada: cada `with` aumenta a profundidade, e só o bloco mais de fora faz `COMMIT` (deu certo) ou `ROLLBACK` (alguma exceção escapou).
+3. **Os repositórios SQLite não confirmam sozinhos:** gravam dentro de uma `TransacaoSQLite`. Se um caso de uso abriu uma transação maior, a gravação entra nela. Usados sozinhos (como na suíte de contrato), cada gravação é a sua própria transação.
+4. **`TransacaoMemoria` não desfaz nada:** em memória não há o que confirmar, e o que já foi alterado nos objetos continua alterado. É um limite consciente: quem garante o tudo-ou-nada é o SQLite.
+
+**Arquivo:** [`financeiro/infraestrutura/repositorios_sqlite.py`](financeiro/infraestrutura/repositorios_sqlite.py)
+
+**Arquivo:** [`financeiro/infraestrutura/repositorios_memoria.py`](financeiro/infraestrutura/repositorios_memoria.py)
+
+### Descrições dos Testes da Transação
+
+- `test_transacao_confirma_ao_sair_sem_erro` e `test_transacao_desfaz_tudo_se_uma_excecao_escapar`.
+- `test_so_a_transacao_de_fora_confirma`: Um bloco interno termina, mas o erro no externo desfaz também o que o interno gravou.
+- Nos casos de uso: `test_sqlite_lancamento_e_saldo_sao_gravados_juntos_ou_nada` e `test_sqlite_lancar_pendencias_e_tudo_ou_nada` (seção 19).
+
+**Arquivo:** [`tests/infraestrutura/test_auditoria_e_transacao.py`](tests/infraestrutura/test_auditoria_e_transacao.py)
+
+## 25. Módulo Classificação Automática (Chain of Responsibility, padrão bônus)
+
+### Regras de Negócio da Classificação
+
+1. **Um elo (`RegraDeClassificacao`)** tenta classificar um `ItemExtrato`. Se souber, devolve uma `Classificacao` (a categoria e o nome da regra que decidiu); se não souber, repassa ao próximo.
+2. **O roteiro é fixo na classe base:** `classificar` chama `_tentar` e, se o resultado for `None`, repassa. Os elos concretos só implementam `_tentar`.
+3. **Os três elos:**
+    - `PorHistorico`: repete a categoria que a pessoa já deu ao **mesmo movimento do banco** (mesma descrição, sem diferenciar acentos e maiúsculas), olhando do mais novo para o mais antigo. Ignora o que ainda está em "A Classificar" e os lançamentos que não vieram do extrato.
+    - `PorPalavraChave`: a primeira palavra-chave encontrada na descrição decide; a ordem do dicionário é a prioridade.
+    - `CategoriaProvisoria`: o fim da corrente; sempre devolve "A Classificar".
+4. **A ordem importa:** o histórico vem antes das palavras-chave, porque uma decisão da pessoa vale mais que uma regra fixa.
+5. **Uma corrente sem elo final que sempre decide** falha com `LookupError` e uma mensagem clara, em vez de devolver nada.
+6. **`montar_corrente(*regras)`** liga os elos na ordem dada e devolve o primeiro. A corrente é montada na raiz de composição e injetada em `LancarPendenciasDoExtrato`.
+
+**Arquivo:** [`financeiro/dominio/classificacao.py`](financeiro/dominio/classificacao.py)
+
+### Descrições dos Testes da Classificação
+
+- Cada elo sozinho: `test_palavra_chave_ignora_acento_e_maiusculas`, `test_palavra_chave_segue_a_ordem_do_dicionario`, `test_palavra_chave_sem_regras_e_recusada`, `test_historico_repete_a_decisao_mais_recente_e_ignora_a_provisoria`, `test_historico_so_olha_lancamentos_vindos_do_extrato` e `test_provisoria_sempre_decide`.
+- A corrente:
+    - `test_corrente_passa_adiante_ate_alguem_decidir`.
+    - `test_quem_decide_interrompe_a_corrente`: Um elo espião depois da palavra-chave nunca é consultado.
+    - `test_a_ordem_da_corrente_decide_quem_vence`: A mesma tarifa vira "Assinaturas" ou "Tarifas Bancárias" conforme a ordem.
+    - `test_corrente_sem_elo_final_falha_com_mensagem_clara` e `test_corrente_vazia_e_recusada`.
+- De ponta a ponta: `test_a_classificacao_que_voce_corrigiu_vale_no_proximo_extrato_mesmo_depois_de_reiniciar` (seção 20).
+
+**Arquivo:** [`tests/dominio/test_classificacao.py`](tests/dominio/test_classificacao.py)
+
+## 26. Camada de Entrada (cenários, menu e `main.py`)
+
+### Regras de Negócio da Entrada
+
+1. **`financeiro/entrada/` é a quarta camada:** importa domínio, aplicação e a raiz de composição, **nunca a infraestrutura**; ninguém de dentro a importa.
+2. **Recebe o sistema pronto:** cenários e menu recebem uma `Aplicacao` e só chamam `app.<caso_de_uso>.executar(...)`. Nenhuma regra de negócio mora aqui.
+3. **`entrada` e `saida` são injetadas** (por padrão, `input` e `print`): o teste passa uma sessão roteirizada e uma lista.
+4. **Cenários (`cenario.py`):**
+    - `outubro`: cadastra o mês (só se o banco estiver vazio), concilia o extrato, lança as pendências (com `--lancar-pendencias`), gera o relatório e mostra as últimas linhas da auditoria.
+    - `falha-no-alerta`: monta o sistema com um `CanalDeAlertasForaDoAr` e registra a despesa que estoura o orçamento. Roda num banco em memória, para a simulação não se misturar aos dados guardados.
+5. **Menu (`menu.py`):** dez opções (contas, receitas, despesas, lançamentos do mês, reclassificar, conciliar, lançar pendências, relatório e auditoria). A última conciliação vive só durante a sessão; lançar as pendências a esquece, para não lançar duas vezes.
+6. **Erros viram mensagens:** o menu é a fronteira do sistema. `ValueError`, `TypeError`, `LookupError`, conta ou lançamento não encontrado e arquivo inexistente viram `Erro: ...` e o menu continua. Valores aceitam `1234.56`, `1234,56` e `1.234,56`; datas são `dd/mm/aaaa`.
+7. **`main.py`** fica na raiz do projeto: lê os argumentos, pede o sistema montado (com os orçamentos do cenário e a saída dos alertas) e o entrega ao cenário ou ao menu. Não conhece domínio, aplicação nem infraestrutura.
+
+**Arquivo:** [`financeiro/entrada/cenario.py`](financeiro/entrada/cenario.py)
+
+**Arquivo:** [`financeiro/entrada/menu.py`](financeiro/entrada/menu.py)
+
+**Arquivo:** [`main.py`](main.py)
+
+### Descrições dos Testes da Entrada
+
+- Menu, com um `Roteiro` no lugar do teclado:
+    - `test_cadastrar_conta_bancaria_e_carteira` e `test_fluxo_de_um_mes_pelo_menu` (receita, despesa, lançamentos do mês, reclassificação e auditoria).
+    - `test_conciliar_e_lancar_pendencias_pelo_menu`: Lança as 9 pendências já classificadas; na segunda vez, avisa que não há nada a lançar.
+    - `test_gerar_relatorio_pelo_menu`.
+    - `test_erros_viram_mensagens_e_o_menu_continua`: Doze casos (conta inexistente, número, valor e data inválidos, valor negativo, forma de pagamento inválida, mês 13, lançamento inexistente, arquivo inexistente, formato não suportado, saldo insuficiente e opção inválida). Em todos, o menu segue e a conta não muda.
+    - `test_dinheiro_so_sai_da_carteira`: A regra é do domínio; o menu só traduz o erro.
+- Cenários: `test_cenario_outubro_conta_a_historia_do_mes` e `test_cenario_da_falha_mostra_o_lancamento_guardado_e_a_falha_na_auditoria`.
+- `main.py` com arquivo real:
+    - `test_cenario_rodado_duas_vezes_nao_cadastra_de_novo_e_guarda_a_auditoria`: Mesmo saldo nas duas, o alerta sai uma vez só, e a trilha passa de 8 para 9 linhas.
+    - `test_lancar_pendencias_concilia_tudo_na_execucao_seguinte`, `test_cenario_da_falha_nao_mexe_no_banco_da_pessoa`, `test_menu_com_arquivo_guarda_os_dados_entre_duas_execucoes` e `test_armazenamento_em_memoria_comeca_sempre_do_zero`.
+
+**Arquivo:** [`tests/entrada/test_menu.py`](tests/entrada/test_menu.py)
+
+**Arquivo:** [`tests/entrada/test_cenario.py`](tests/entrada/test_cenario.py)
+
+**Arquivo:** [`tests/test_main.py`](tests/test_main.py)
+
+## 27. Validação Geral
 
 Para verificar a integridade da suíte de testes com todas as novas classes:
 
@@ -768,16 +984,187 @@ pytest tests/dominio
 pytest tests/infraestrutura/test_contrato_repositorios.py -v
 ```
 
-Para mostrar a persistência, rode o programa duas vezes:
+Para mostrar a persistência, rode o programa duas vezes; para ver uma reação falhando, rode o cenário da falha; para usar o sistema, abra o menu:
 
 ```bash
 python main.py
 python main.py
+python main.py --cenario falha-no-alerta
+python main.py menu
 ```
 
-## 23. Decisões de Projeto
+## 28. Decisões de Projeto
+
+### Entrega Final
+
+#### 1. Quais padrões você usou e para qual problema? Qual era a dor antes de cada um?
+
+| Padrão | Onde | A dor antes dele |
+|---|---|---|
+| **Strategy** | `FormaPagamento`, `EstrategiaJuros`, `EstrategiaRendimento`, `CorrecaoMonetaria` | A forma de pagamento muda o que acontece com o dinheiro (o crédito vai para a fatura, o resto sai do saldo). Sem a estratégia, a `Despesa` teria um `if` por forma, e cada forma nova abriria a `Despesa`. O mesmo vale para os rendimentos e os índices. |
+| **Simple Factory** | `CriadorLeitor`, `CriadorImportador` | O `if` "CSV, OFX ou JSON?" e "Nubank ou BB?" estaria em quem usa o leitor. A escolha depende de um dado simples, e uma fábrica concentra a decisão. |
+| **Factory Method** | `ExportadorRelatorio.criar_documento()` | Cada formato de relatório tem um documento próprio, mas o roteiro do relatório é o mesmo. |
+| **Template Method** | `ImportadorPorCampos.importar`, `ExportadorRelatorio.gerar`, `RegraDeClassificacao.classificar` | O mesmo roteiro repetido em cada subclasse, só com um passo diferente. |
+| **Injeção de dependências + raiz de composição** | `composicao.py` | Objetos que criavam as próprias dependências não podiam ser testados com dublês. |
+| **Repository** | `RepositorioConta`, `RepositorioLancamento` | Os dados viviam só na memória, e o domínio teria de saber de SQL para guardá-los. |
+| **Data Mapper** | `repositorios_sqlite.py` | Traduzir objeto em linha (Decimal em TEXT, hierarquia de lançamentos numa tabela) sem o domínio saber. |
+| **Ports & Adapters** | `aplicacao/portas.py` e a infraestrutura | Na entrega 4, a aplicação importava classes concretas da infraestrutura só para as anotações de tipo (3 violações no primeiro teste de arquitetura). |
+| **Observer / Publish-Subscribe** | `BarramentoEventos`, manipuladores | Cada reação nova a um lançamento (auditoria, alerta) seria uma linha a mais dentro de três casos de uso de registro. |
+| **Unidade de trabalho (simplificada)** | `Transacao` | Registrar um lançamento eram duas gravações em transações separadas: uma queda entre elas deixava o lançamento sem o saldo novo. |
+| **Chain of Responsibility** (bônus) | `dominio/classificacao.py` | Tudo o que vinha do extrato entrava como "A Classificar" (ver "Padrão bônus", abaixo). |
+
+#### 2. Quais padrões você considerou e recusou? Por que não eram necessários?
+
+- **State:** considerei para a `Fatura` (aberta, paga). Recusei porque são dois estados, e a única diferença de comportamento é "fatura paga não aceita compra". Um atributo `paga` e uma verificação resolvem; objetos de estado seriam cerimônia. O lançamento também não tem estados com comportamento diferente (não existe "pendente" ou "estornado" no sistema).
+- **Composite:** seria o encaixe natural para subcategorias (Alimentação → Mercado, Restaurantes). Recusei porque ninguém pediu subcategorias: as categorias são planas e o relatório agrupa por elas sem dificuldade. Seria um padrão sem dor.
+- **Decorator:** considerei para medir o tempo da importação. Não havia problema de desempenho nem pedido de log; seria um padrão para pontuar.
+- **Builder:** os testes montam lançamentos com argumentos nomeados, e em Python isso basta.
+- **Command com handler:** os casos de uso já têm um `executar`. Sem fila, histórico ou desfazer, um objeto de comando por operação seria só mais uma classe.
+- **Singleton:** recusado de propósito, porque a raiz de composição entrega uma instância compartilhada sem esconder a dependência. Uma ressalva honesta: o cadastro de categorias (`Categoria._cadastradas`, um atributo de classe) funciona como um estado global, com o mesmo problema que o Singleton tem. Os testes precisam limpá-lo (`tests/conftest.py`). Está nas limitações.
+- **ORM:** ver a pergunta 6.
+
+#### 3. Que fatos o seu sistema anuncia? Por que esses e não outros? Os eventos carregam objetos ou identificadores?
+
+**Três fatos:** `LancamentoRegistrado`, `LancamentoReclassificado` e `ExtratoConciliado`. O critério foi: anunciar o que **muda o dinheiro ou a classificação do dinheiro**, porque é isso que interessa a mais de uma parte. A auditoria quer todos. O alerta de orçamento quer saber de toda despesa nova, e também de toda despesa que **mudou** de categoria: reclassificar R$ 300 para "Moradia" pode estourar o orçamento tanto quanto lançar R$ 300 novos.
+
+**O que ficou de fora:**
+- `ContaCadastrada`: ninguém além da auditoria reagiria, e cadastrar uma conta não movimenta dinheiro.
+- `RelatorioGerado`: é uma consulta que grava um arquivo, não muda nada no sistema.
+- `OrcamentoEstourado`: hoje é a **conclusão** de um manipulador, com um único interessado (o notificador). Se aparecesse um segundo (um e-mail **e** um push, por exemplo), valeria virar um evento publicado pelo próprio manipulador.
+
+**Carregam identificadores e valores, não objetos.** O `LancamentoRegistrado` traz o `lancamento_id` e o `conta_id`, mais os valores que os manipuladores usam (`valor`, `data`, `categoria`, `e_despesa`). Os motivos:
+1. O `Lancamento` é mutável: pode ser reclassificado depois. Um evento que carregasse o objeto mudaria junto, e um fato não pode mudar. O teste `test_o_fato_nao_muda_quando_o_lancamento_muda_depois` mostra isso.
+2. Diferente do `Cliente` do e-commerce, tudo o que o evento referencia é **persistido**: quem precisar do objeto inteiro o busca pelo id.
+3. Valores simples permitiriam mandar o evento para outro processo sem levar o grafo de objetos junto (pergunta 8).
+
+O que o evento precisou carregar para o alerta funcionar: a categoria, a data (para saber o mês), o valor (para saber se **este** lançamento cruzou o limite) e `e_despesa` (receitas e investimentos não contam). A **soma** do mês o manipulador busca no repositório.
+
+#### 4. Se uma reação a um evento falha, o que acontece? Você propaga ou isola? Como a falha é vista por alguém?
+
+**Isolo e registro.** Quando o evento sai, o lançamento já está guardado e o saldo já mudou: o dinheiro saiu da conta. A auditoria e o alerta são **consequências** disso, não parte do registro. Se o erro do alerta subisse, o sistema contaria três versões da mesma história: o banco diria "guardado", a auditoria (se rodou antes) diria "registrado" e a tela diria "erro". A pessoa tentaria de novo e registraria a despesa duas vezes.
+
+**Como foi implementado:** o barramento tem um `ao_falhar` opcional. Sem ele, o erro sobe (o padrão; ninguém tem uma falha engolida sem ter pedido). A raiz de composição liga o isolamento e decide o que fazer com a falha: escrever `FALHA: AlertarOrcamentoEstourado não tratou LancamentoRegistrado (ConnectionError: canal de alertas indisponível)` na auditoria e um *warning* no log.
+
+**Como a falha é vista:**
+- No terminal, na hora, pelo *warning* do log.
+- Na trilha de auditoria, que é **persistida no SQLite** e aparece no fim do cenário e na opção 10 do menu. Persistir a auditoria foi uma decisão tomada por causa disso: com a trilha só em memória, a linha de falha sumiria ao fechar o programa, e isolar seria o mesmo que esconder.
+
+**O que não está resolvido:**
+- Ninguém é **avisado** proativamente de uma linha de `FALHA`: alguém precisa olhar.
+- Não há nova tentativa. E repetir não seria trivial: o `AlertarOrcamentoEstourado` decide se avisa olhando a soma **atual** do mês. Reprocessado dias depois, com outras despesas já lançadas, ele pode concluir que o estouro não foi causado por aquela despesa e não avisar. O `RegistrarAuditoria` também não é idempotente: rodado duas vezes, escreve duas linhas.
+
+**A provocação pedida no Capítulo 22:** `python main.py --cenario falha-no-alerta` monta o sistema com um canal de alertas que sempre falha (`CanalDeAlertasForaDoAr`). A conta de luz que estoura a Moradia é registrada normalmente, o saldo muda, e a auditoria mostra o lançamento seguido da linha de `FALHA`. O teste `test_reacao_que_falha_e_isolada_e_registrada` faz o mesmo nas duas configurações de armazenamento.
+
+#### 5. O que no seu sistema precisa ser atômico? Está dentro de uma única operação?
+
+**Precisa ser atômico, e está:**
+- **O lançamento e o novo saldo da conta.** Criar um lançamento altera o saldo (regra do domínio), e as duas coisas são guardadas por repositórios diferentes. Na entrega 4 eram duas transações separadas, e isso estava nas limitações. Agora as duas gravações acontecem dentro de um `with transacao:`, e os repositórios SQLite compartilham a mesma `TransacaoSQLite`, que só faz `COMMIT` no bloco mais de fora.
+- **Lançar as pendências do extrato:** todos os movimentos e o saldo final, juntos. Se a classificação de um item falhar no meio, os anteriores são desfeitos.
+
+**Como sei que funciona:** `test_sqlite_lancamento_e_saldo_sao_gravados_juntos_ou_nada` usa um repositório de contas que falha no `atualizar`, simulando uma queda entre as duas gravações, e confere que o lançamento já inserido foi desfeito. Para confirmar que o teste pega o erro, tirei o `with self._transacao:` do caso de uso: o teste falhou. Também troquei a ordem para publicar o evento **antes** de guardar: 5 testes falharam, entre eles o do `BarramentoEspiao`, que relê o lançamento no momento em que recebe o evento.
+
+**Não é atômico, de propósito:** o fato e as reações. O evento só sai **depois** do `COMMIT`, e cada reação acontece depois, separada. Se o alerta falha, o lançamento continua valendo. Evento serve para o que vem depois de um fato consumado; o que precisa acontecer junto fica na mesma transação, dentro do caso de uso.
+
+**Limite consciente:** em memória não há o que desfazer (`TransacaoMemoria`). Se algo falhar no meio, o que já foi alterado nos objetos continua alterado. Quem garante o tudo-ou-nada é o SQLite.
+
+#### 6. O que no seu sistema não está persistido? O que seria preciso para ele ser completo, e em que ponto valeria usar um ORM?
+
+| Persistido em SQLite | Não persistido |
+|---|---|
+| Contas (bancárias e carteiras) | Cartões, faturas e as despesas no crédito |
+| Receitas, despesas, gastos fixos, contas recorrentes e investimentos (com rendimento sem, poupança ou pré-fixado composto) | Estabelecimentos e endereços |
+| A trilha de auditoria (inclusive as falhas) | Investimentos pós-fixados e pré-fixados com juros simples |
+| | Os orçamentos: são configuração, passada na montagem (`ORCAMENTOS`, no cenário) |
+| | Os eventos em si: fica só a linha da auditoria, não o evento |
+| | A descrição da categoria; os extratos importados e os resultados da conciliação; a última conciliação do menu |
+
+Os repositórios **recusam** o que não guardam (`LancamentoNaoPersistivelError`), nas duas implementações, em vez de guardar só uma parte.
+
+**Para ficar completo:**
+- tabelas para o cartão e as faturas (com competência e situação), e uma coluna para ligar a despesa no crédito à fatura;
+- uma tabela de estabelecimentos;
+- uma de orçamentos, com um `RepositorioOrcamento` e um caso de uso para definir o orçamento pelo menu;
+- uma tabela própria para as taxas mensais do pós-fixado;
+- trocar a descrição de origem que hoje fica no texto da observação (`"Conciliado automaticamente: ..."`) por uma coluna própria. A classificação por histórico depende desse prefixo, e isso é frágil.
+
+**Quando valeria um ORM:** hoje são três tabelas, escritas à mão em um arquivo. Com as tabelas acima seriam sete ou oito, com duas hierarquias (lançamentos e formas de pagamento), chaves estrangeiras entre cartão, fatura e despesa, e o esquema mudando. Cada classe nova exigiria `INSERT`, `UPDATE`, `SELECT` e um mapeador à mão. Esse é o ponto em que um ORM (SQLAlchemy, com mapeamento imperativo, para o domínio não importar a biblioteca) e uma ferramenta de migração passariam a compensar. Ele seria mais um adaptador dos mesmos contratos de repositório, e a suíte de contrato rodaria nele também.
+
+#### 7. Qual interface você escolheu (cenário, menu ou REST) e por quê? O que mudaria nas camadas internas se você trocasse por outra?
+
+**Cenário fixo e menu de terminal.** O cenário de outubro serve para demonstrar e para provar a persistência: roda do começo ao fim sem ninguém digitar, e rodado duas vezes mostra que os dados e a auditoria ficaram. O cenário da falha mostra a reação falhando. O menu deixa a pessoa usar o sistema de verdade (cadastrar, lançar, conciliar, reclassificar). Os dois usam só a biblioteca padrão; uma API REST exigiria um framework e um servidor só para a demonstração.
+
+**O que a interface precisou e os casos de uso não tinham:** duas consultas (`ListarLancamentosDoMes` e `ListarAuditoria`), para o menu não chamar repositório nenhum; a tradução dos erros para a linguagem do terminal; e um parâmetro `saida_alertas` na composição, para os alertas saírem pela mesma `saida` do menu (e o teste conseguir lê-los). Nenhum caso de uso precisou mudar para receber a interface.
+
+**Se trocasse por REST:** domínio, aplicação e infraestrutura não mudariam. Mudaria a entrada (um `entrada/api.py` no lugar do menu) e quatro pontos de contato:
+- os erros virariam códigos HTTP (`ContaNaoEncontradaError` → 404, `ValueError` → 422), a mesma tradução que o menu já faz;
+- seria preciso um formato de resposta (DTO) para transformar `Lancamento` e `Conta` em JSON sem expor a estrutura interna;
+- o `sqlite3` recusa usar uma conexão em outra *thread*, e um servidor web usa várias: a composição teria de abrir uma conexão por requisição;
+- o sistema é de uma pessoa só. Com vários usuários, as contas precisariam pertencer a alguém, e isso **mudaria o domínio**.
+
+#### 8. Se o sistema passasse a usar mensageria de verdade (uma fila externa), quais arquivos mudariam? Quais não?
+
+**Mudariam:**
+- um adaptador novo na infraestrutura (por exemplo `barramento_fila.py`), implementando a mesma porta `BarramentoEventos`: `publicar` serializa o evento e manda para a fila;
+- um serializador dos eventos (`Decimal` e `date` não viram JSON sozinhos), também na infraestrutura;
+- `composicao.py`, para escolher esse barramento, e um segundo ponto de montagem para o processo que consome a fila e chama os manipuladores (um *worker*);
+- a política de falha: o `ao_falhar` de hoje registra e segue; com fila, a mensagem seria devolvida para nova tentativa ou para uma fila de mensagens mortas;
+- os manipuladores precisariam ficar **idempotentes**, porque uma fila pode entregar a mesma mensagem duas vezes. A auditoria teria de reconhecer um evento já registrado (por um id do evento, que hoje não existe).
+
+**Não mudariam:** os eventos (já carregam só ids e valores), os casos de uso (continuam chamando `publicar`), o domínio inteiro, os repositórios e a entrada.
+
+A diferença que **muda o comportamento**: hoje o barramento é síncrono, e o alerta aparece antes de o `executar` voltar. Com fila, o alerta chegaria depois, e os testes de ponta a ponta que leem o alerta logo após registrar a despesa teriam de esperar a entrega.
+
+#### 9. O que você mudaria, se começasse de novo?
+
+1. **Criar um lançamento não deveria mexer no saldo.** Essa decisão da entrega 1 custou caro em todas as entregas seguintes: obrigou o `reconstituir()` (reler do banco sem debitar de novo), a verificação **antes** de criar uma despesa (para uma despesa recusada não deixar o saldo alterado) e a transação desta entrega. Se fosse hoje, a conta aplicaria o lançamento por um método explícito (`conta.registrar(lancamento)`), e criar o objeto não teria efeito colateral.
+2. **Identidade desde o começo.** O `is` que quebrou a conciliação no SQLite (entrega 4) existia porque as entidades nasceram sem `id`.
+3. **Categoria sem cadastro global.** O registro na classe é um estado escondido que todo teste precisa limpar. Seria um objeto de valor (comparado pelo nome normalizado) ou teria um repositório.
+4. **Persistir a origem do movimento do extrato** numa coluna, em vez de um prefixo na observação.
+5. **Escrever os testes de arquitetura na hora de criar as pastas**, como o curso propõe, e não depois de mover os arquivos.
+
+### Padrão bônus: Chain of Responsibility
+
+#### A dor é real?
+
+Sim. Na entrega 4, o `LancarPendenciasDoExtrato` colocava **todo** movimento que só existia no extrato na categoria "A Classificar". No próprio cenário de outubro, os três movimentos lançados (farmácia, pagamento de fatura e tarifa) precisavam ser reclassificados à mão. E isso se repete todo mês: a tarifa do banco e o pagamento da fatura aparecem em todos os extratos.
+
+A alternativa sem padrão seria uma escada de `if` dentro do caso de uso ("se a descrição tem TARIFA..., senão se tem FARMÁCIA..."). Cada regra nova abriria o caso de uso, e uma regra de negócio (como classificar) ficaria morando na camada de aplicação. Pior: a regra mais útil, "repita o que eu já decidi da última vez", precisa consultar o repositório, e a escada ficaria misturando consulta, texto e categoria provisória num método só.
+
+**Depois do padrão:** cada critério é um elo. A corrente é `PorHistorico` → `PorPalavraChave` → `CategoriaProvisoria`, montada na raiz de composição. No cenário de outubro, com `--lancar-pendencias`, os três movimentos entram já classificados (Saúde, Cartão de Crédito e Tarifas Bancárias). E quando a pessoa discorda de uma regra fixa e reclassifica, a decisão dela passa a valer nos próximos extratos, mesmo depois de fechar o programa (`test_a_classificacao_que_voce_corrigiu_vale_no_proximo_extrato_mesmo_depois_de_reiniciar`). O caso de uso não sabe quais regras existem nem em que ordem.
+
+#### A implementação está correta e testada?
+
+Onze testes em `tests/dominio/test_classificacao.py`, mais os de caso de uso e um de ponta a ponta. Eles cobrem cada elo sozinho, a corrente repassando até alguém decidir, um elo espião que prova que **quem decide interrompe a corrente**, a mesma tarifa caindo em categorias diferentes conforme a ordem dos elos, e a corrente sem elo final falhando com mensagem clara.
+
+#### O que você pesquisou?
+
+- **GoF** (Gamma, Helm, Johnson e Vlissides, *Design Patterns*, 1994). A intenção do padrão: evitar acoplar quem envia um pedido a quem o trata, dando a mais de um objeto a chance de tratá-lo, e passar o pedido pela corrente até alguém tratar.
+- **Refactoring.Guru**, página do Chain of Responsibility: a estrutura com um **manipulador base opcional**, que guarda a referência ao próximo e repassa por padrão; a vantagem de controlar a ordem e de acrescentar elos sem mexer no cliente; e a desvantagem: **"some requests may end up unhandled"** (alguns pedidos podem ficar sem tratamento). Também a diferença para o Decorator: os dois têm estrutura parecida, mas no Chain um elo pode **interromper** o fluxo, e no Decorator não.
+- O **Capítulo 23** do curso, que sugere este padrão para a categorização automática e avisa que, em Python, uma lista de funções percorrida por um `for` costuma bastar.
+
+**O que adaptei ao meu caso:**
+1. **Manipulador base com Template Method:** `classificar` é o roteiro fixo (tenta e, se não souber, repassa), e cada elo só implementa `_tentar`. Assim nenhum elo repete o "se não sei, chame o próximo".
+2. **A desvantagem apontada pela Refactoring.Guru virou regra:** a corrente sempre termina em `CategoriaProvisoria`, que decide qualquer coisa. Se alguém montar uma corrente sem ela, o resultado é um `LookupError` com uma mensagem dizendo isso, e não um movimento sem categoria.
+3. **O resultado diz quem decidiu** (`Classificacao.regra`): a pessoa vê "Tarifas Bancárias (por palavra-chave)" e sabe se foi uma regra fixa ou a decisão dela mesma.
+4. **A corrente mora no domínio, e a montagem na composição.** `PorHistorico` depende do contrato `RepositorioLancamento`, que também é do domínio.
+
+**O custo:**
+- Mais peças: uma classe base, três elos, um `dataclass` de resultado e uma função para montar a corrente, onde antes havia uma constante.
+- Indireção: para saber por que um movimento caiu numa categoria, é preciso olhar a ordem da corrente na composição, não o caso de uso.
+- **A ordem é um acoplamento escondido:** o histórico precisa vir antes das palavras-chave. Se alguém inverter, nada quebra na hora, só a classificação fica pior. O teste `test_a_ordem_da_corrente_decide_quem_vence` documenta isso.
+- **Desempenho:** `PorHistorico` lê todos os lançamentos para cada item do extrato. Com um mês de dados é instantâneo; com anos, precisaria de uma consulta própria no repositório.
+- **Fragilidade:** o histórico reconhece "o mesmo movimento do banco" pelo prefixo `"Conciliado automaticamente: "` na observação (pergunta 6).
+
+#### Por que ele e não outro da lista?
+
+- **Strategy** (já usado no projeto) escolhe **uma** alternativa, definida de antemão. Aqui não sei qual regra vai decidir: várias são tentadas em sequência, e a primeira que souber decide.
+- **Decorator** embrulha uma operação e sempre deixa o fluxo seguir; aqui o elo que decide precisa **parar** a corrente.
+- **Composite** só faria sentido se as categorias tivessem hierarquia (pergunta 2).
+- **Uma lista de funções com um `for`**, como o Capítulo 23 sugere, também resolveria, e com menos código. Escolhi os objetos por três motivos: o `PorHistorico` tem uma dependência (o repositório), o resultado precisa dizer qual regra decidiu, e a garantia de que a corrente termina num elo que sempre decide fica no próprio desenho (`CategoriaProvisoria`). Reconheço que é uma escolha discutível: com só as palavras-chave, a lista de funções seria a melhor opção.
 
 ### Entrega 4
+
+> Respostas escritas na entrega 4. A limitação da gravação em duas etapas (citada na pergunta 2 e nas limitações daquela entrega) foi resolvida na entrega final com a `Transacao`.
 
 #### 1. Que consultas o seu repositório oferece além de `obter` e `listar`? Por que elas fazem parte do contrato?
 
@@ -899,12 +1286,15 @@ Porque as formas de pagamento têm **comportamentos diferentes** com o dinheiro,
 
 Dinheiro, Pix, débito e transferência têm o **mesmo** efeito (débito imediato) e diferem só na regra de validação da conta. Por isso o débito imediato ficou como comportamento padrão na classe base, e só o `CartaoCredito` sobrescreve `processar`. A variação real de comportamento está no crédito.
 
-## 24. Limitações Conhecidas
+## 29. Limitações Conhecidas
 
 Pontos que ficaram fora desta entrega de forma consciente:
 
-- **Gravação em duas etapas:** registrar um lançamento grava o lançamento e depois a conta, em duas transações separadas do SQLite. Se o programa parar entre as duas, o lançamento fica guardado sem o saldo novo. Juntar as duas numa transação só exigiria que os repositórios compartilhassem a transação (uma "unidade de trabalho"), o que ficou para depois.
-- **O que não é persistido:** cartões, faturas, estabelecimentos e alguns tipos de rendimento (ver a pergunta 2 da Entrega 4). As despesas no crédito ainda funcionam em memória, no domínio, mas não podem ser registradas pelos casos de uso.
+- **O que não é persistido:** cartões, faturas, estabelecimentos, alguns tipos de rendimento e os orçamentos (ver a pergunta 6 da Entrega Final). As despesas no crédito ainda funcionam em memória, no domínio, mas não podem ser registradas pelos casos de uso.
+- **Transação só no SQLite:** em memória, uma falha no meio de um caso de uso não desfaz o que já foi alterado.
+- **Falhas de reação sem aviso nem nova tentativa:** ficam na auditoria e no log, mas ninguém é avisado, e os manipuladores não são idempotentes (ver a pergunta 4 da Entrega Final).
+- **Alerta de orçamento sem memória:** o aviso sai para a despesa que cruza o limite, calculado com a soma do mês naquele momento. O sistema não guarda que já avisou: reclassificar uma despesa para fora da categoria e depois de volta faz o aviso sair de novo.
+- **Classificação por histórico pelo texto da observação:** o "mesmo movimento do banco" é reconhecido pelo prefixo `"Conciliado automaticamente: "`; uma coluna própria seria mais segura.
 - **Classificações discutíveis:** o `RelatorioExtrato` ficou na aplicação, porque monta uma visão para quem lê o relatório (inclusive o texto do extrato), embora faça cálculos (gastos por categoria). O `ConciliadorBancario` ficou no domínio, embora crie lançamentos (`gerar_lancamento_sugerido`), porque as regras de pareamento são regras do negócio.
 
 - **Poupança simplificada:** usa uma taxa mensal fixa (0,5% por padrão). A regra real usa TR e muda conforme a Selic.

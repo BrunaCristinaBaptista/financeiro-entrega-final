@@ -1,0 +1,21 @@
+digraph "15. Eventos e barramento: quem publica não conhece quem reage" {
+    graph [rankdir=LR, fontname="Helvetica", fontsize=16, labelloc=t, label="15. Eventos e barramento: quem publica não conhece quem reage",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.25, ranksep=0.5];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "Casos de uso" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><FONT POINT-SIZE="9">«publicam depois de guardar»</FONT><BR/><B>Casos de uso</B></TD></TR></TABLE>>];
+    "LancamentoRegistrado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFEBEE" CELLPADDING="5"><FONT POINT-SIZE="9">«evento · frozen»</FONT><BR/><B>LancamentoRegistrado</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ lancamento_id, conta_id&#160;&#160;<BR ALIGN="LEFT"/>+ tipo, e_despesa&#160;&#160;<BR ALIGN="LEFT"/>+ valor, data&#160;&#160;<BR ALIGN="LEFT"/>+ categoria, descricao&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ de(lancamento)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "LancamentoReclassificado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFEBEE" CELLPADDING="5"><FONT POINT-SIZE="9">«evento · frozen»</FONT><BR/><B>LancamentoReclassificado</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ lancamento_id, e_despesa&#160;&#160;<BR ALIGN="LEFT"/>+ valor, data&#160;&#160;<BR ALIGN="LEFT"/>+ categoria_anterior, categoria_nova&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ExtratoConciliado" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFEBEE" CELLPADDING="5"><FONT POINT-SIZE="9">«evento · frozen»</FONT><BR/><B>ExtratoConciliado</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ conta_id, banco, inicio, fim&#160;&#160;<BR ALIGN="LEFT"/>+ status, contagens&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "BarramentoEventos" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFEBEE" CELLPADDING="5"><FONT POINT-SIZE="9">«porta · aplicação»</FONT><BR/><B><I>BarramentoEventos</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ inscrever(tipo, manipulador)&#160;&#160;<BR ALIGN="LEFT"/>+ publicar(evento)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "BarramentoEmMemoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FFEBEE" CELLPADDING="5"><FONT POINT-SIZE="9">«infraestrutura»</FONT><BR/><B>BarramentoEmMemoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- manipuladores: dict[type, list]&#160;&#160;<BR ALIGN="LEFT"/>- ao_falhar: função | None&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ publicar(evento)  «isola a falha»&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Manipulador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><FONT POINT-SIZE="9">«função ou objeto»</FONT><BR/><B>Manipulador</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ __call__(evento)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Casos de uso" -> "LancamentoRegistrado" [arrowhead=vee, style=dashed, label="cria"];
+    "Casos de uso" -> "LancamentoReclassificado" [arrowhead=vee, style=dashed, label="cria"];
+    "Casos de uso" -> "ExtratoConciliado" [arrowhead=vee, style=dashed, label="cria"];
+    "Casos de uso" -> "BarramentoEventos" [arrowhead=vee, style=dashed, label="publicar"];
+    "BarramentoEmMemoria" -> "BarramentoEventos" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "BarramentoEmMemoria" -> "Manipulador" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="*", label="por tipo\nde evento"];
+
+}

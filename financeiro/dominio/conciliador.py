@@ -11,6 +11,17 @@ from financeiro.dominio.forma_pagamento import Transferencia
 from financeiro.dominio.extrato import ItemExtrato
 from financeiro.dominio.lancamento import Despesa, Lancamento, Receita
 
+# Lançamentos criados a partir do extrato guardam a descrição do banco depois deste prefixo.
+PREFIXO_OBSERVACAO = "Conciliado automaticamente: "
+
+
+def descricao_de_origem(lancamento: Lancamento) -> Optional[str]:
+    """A descrição que o banco deu ao movimento, para lançamentos vindos do extrato."""
+    observacao = lancamento.observacao or ""
+    if observacao.startswith(PREFIXO_OBSERVACAO):
+        return observacao[len(PREFIXO_OBSERVACAO):]
+    return None
+
 
 class StatusConciliacao(Enum):
     CONCILIADO = "Conciliado"
@@ -146,7 +157,7 @@ class ConciliadorBancario:
                 data=item.data,
                 conta=self.conta,
                 categoria=categoria_padrao,
-                observacao=f"Conciliado automaticamente: {item.descricao_bruta}",
+                observacao=f"{PREFIXO_OBSERVACAO}{item.descricao_bruta}",
             )
         return Despesa(
             valor=abs(item.valor),
@@ -154,5 +165,5 @@ class ConciliadorBancario:
             conta=self.conta,
             forma_pagamento=Transferencia(),
             categoria=categoria_padrao,
-            observacao=f"Conciliado automaticamente: {item.descricao_bruta}",
+            observacao=f"{PREFIXO_OBSERVACAO}{item.descricao_bruta}",
         )

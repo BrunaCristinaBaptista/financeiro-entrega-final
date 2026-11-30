@@ -1,21 +1,26 @@
-digraph "14. Camadas e regra de dependência (tudo aponta para dentro)" {
-    graph [rankdir=TB, fontname="Helvetica", fontsize=16, labelloc=t, label="14. Camadas e regra de dependência (tudo aponta para dentro)",
-           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.5, ranksep=0.45];
+digraph "14. Quatro camadas e a regra de dependência" {
+    graph [rankdir=TB, fontname="Helvetica", fontsize=16, labelloc=t, label="14. Quatro camadas e a regra de dependência",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.45, ranksep=0.45];
     node  [shape=plain, fontname="Helvetica", fontsize=10];
     edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
            labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
-    "main.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>main.py</B><BR/><FONT POINT-SIZE="9">interface: cenário fixo</FONT>>];
+    "main.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>main.py</B><BR/><FONT POINT-SIZE="9">lê argumentos, escolhe cenário ou menu</FONT>>];
     "composicao.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>composicao.py</B><BR/><FONT POINT-SIZE="9">raiz de composição</FONT>>];
-    "infraestrutura" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>infraestrutura/</B></TD></TR><TR><TD ALIGN="LEFT">leitores, importadores</TD></TR><TR><TD ALIGN="LEFT">exportacao</TD></TR><TR><TD ALIGN="LEFT">repositorios_memoria</TD></TR><TR><TD ALIGN="LEFT">repositorios_sqlite</TD></TR></TABLE>>];
-    "aplicacao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><B>aplicacao/</B></TD></TR><TR><TD ALIGN="LEFT">casos_de_uso/</TD></TR><TR><TD ALIGN="LEFT">portas (contratos de saída)</TD></TR><TR><TD ALIGN="LEFT">relatorio</TD></TR></TABLE>>];
-    "dominio" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>dominio/</B></TD></TR><TR><TD ALIGN="LEFT">entidades e regras</TD></TR><TR><TD ALIGN="LEFT">estratégias (Strategy)</TD></TR><TR><TD ALIGN="LEFT">conciliador, extrato</TD></TR><TR><TD ALIGN="LEFT">repositorios (contratos)</TD></TR></TABLE>>];
+    "entrada" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#F9FBE7" CELLPADDING="5"><B>entrada/</B></TD></TR><TR><TD ALIGN="LEFT">cenario (dados fixos)</TD></TR><TR><TD ALIGN="LEFT">menu (terminal)</TD></TR></TABLE>>];
+    "infraestrutura" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>infraestrutura/</B></TD></TR><TR><TD ALIGN="LEFT">leitores, importadores, exportacao</TD></TR><TR><TD ALIGN="LEFT">repositorios_memoria / _sqlite</TD></TR><TR><TD ALIGN="LEFT">barramento_em_memoria</TD></TR><TR><TD ALIGN="LEFT">auditoria, notificacao</TD></TR></TABLE>>];
+    "aplicacao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><B>aplicacao/</B></TD></TR><TR><TD ALIGN="LEFT">casos_de_uso/</TD></TR><TR><TD ALIGN="LEFT">manipuladores</TD></TR><TR><TD ALIGN="LEFT">portas (contratos de saída)</TD></TR><TR><TD ALIGN="LEFT">relatorio</TD></TR></TABLE>>];
+    "dominio" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64"><TR><TD BGCOLOR="#FFF4D6" CELLPADDING="5"><B>dominio/</B></TD></TR><TR><TD ALIGN="LEFT">entidades e regras</TD></TR><TR><TD ALIGN="LEFT">estratégias (Strategy)</TD></TR><TR><TD ALIGN="LEFT">eventos, orcamento</TD></TR><TR><TD ALIGN="LEFT">classificacao (Chain)</TD></TR><TR><TD ALIGN="LEFT">repositorios (contratos)</TD></TR></TABLE>>];
+    "main.py" -> "entrada" [arrowhead=vee, style=dashed, label=""];
     "main.py" -> "composicao.py" [arrowhead=vee, style=dashed, label="monta"];
-    "main.py" -> "dominio" [arrowhead=vee, style=dashed, label="tipos de entrada\n(Banco, Pix...)"];
+    "entrada" -> "composicao.py" [arrowhead=vee, style=dashed, label="recebe a\nAplicacao"];
+    "entrada" -> "aplicacao" [arrowhead=vee, style=dashed, label="chama os\ncasos de uso"];
+    "entrada" -> "dominio" [arrowhead=vee, style=dashed, label="tipos\n(Banco, Pix...)"];
     "composicao.py" -> "infraestrutura" [arrowhead=vee, style=dashed, label=""];
     "composicao.py" -> "aplicacao" [arrowhead=vee, style=dashed, label=""];
     "infraestrutura" -> "aplicacao" [arrowhead=vee, style=dashed, label="implementa\nas portas"];
     "infraestrutura" -> "dominio" [arrowhead=vee, style=dashed, label="implementa os\nrepositórios"];
     "aplicacao" -> "dominio" [arrowhead=vee, style=dashed, label=""];
-    { rank=same; "main.py"; "composicao.py"; }
+    { rank=same; "main.py"; }
+    { rank=same; "entrada"; "composicao.py"; }
 
 }

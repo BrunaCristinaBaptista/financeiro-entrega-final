@@ -28,6 +28,8 @@ CORES = {
     "exportacao": "#FFF3E0",
     "servico": "#E8EAF6",
     "repositorio": "#E3F2FD",
+    "evento": "#FFEBEE",
+    "entrada": "#F9FBE7",
 }
 
 
@@ -362,7 +364,7 @@ diagrama("13_casos_de_uso", "13. Casos de uso e seus colaboradores", [
     *[classe(n, _USO, [], ["+ executar(...)"]) for n in (
         "CadastrarConta", "ListarContas", "RegistrarReceita", "RegistrarDespesa", "AplicarInvestimento",
         "ReclassificarLancamento", "ImportarExtrato", "ConciliarExtrato", "LancarPendenciasDoExtrato",
-        "GerarRelatorioMensal")],
+        "GerarRelatorioMensal", "ListarLancamentosDoMes")],
     classe("RepositorioConta", "repositorio", estereotipo="contrato · domínio", referencia=True, abstrata=True),
     classe("RepositorioLancamento", "repositorio", estereotipo="contrato · domínio", referencia=True, abstrata=True),
     classe("FabricaLeitor", "importacao", estereotipo="porta · aplicação", referencia=True),
@@ -373,7 +375,7 @@ diagrama("13_casos_de_uso", "13. Casos de uso e seus colaboradores", [
         "ConciliarExtrato", "LancarPendenciasDoExtrato")],
     *[dependencia(u, "RepositorioLancamento") for u in (
         "RegistrarReceita", "RegistrarDespesa", "AplicarInvestimento", "ReclassificarLancamento",
-        "ConciliarExtrato", "LancarPendenciasDoExtrato", "GerarRelatorioMensal")],
+        "ConciliarExtrato", "LancarPendenciasDoExtrato", "GerarRelatorioMensal", "ListarLancamentosDoMes")],
     dependencia("ImportarExtrato", "FabricaLeitor"),
     dependencia("ImportarExtrato", "FabricaImportador"),
     dependencia("ConciliarExtrato", "ImportarExtrato", "reaproveita"),
@@ -386,25 +388,105 @@ def _pasta(nome, cor, modulos):
     return (f'"{nome}" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64">'
             f'<TR><TD BGCOLOR="{cor}" CELLPADDING="5"><B>{nome}/</B></TD></TR>{linhas}</TABLE>>];')
 
-diagrama("14_camadas", "14. Camadas e regra de dependência (tudo aponta para dentro)", [
+diagrama("14_camadas", "14. Quatro camadas e a regra de dependência", [
     '"main.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>main.py</B><BR/>'
-    '<FONT POINT-SIZE="9">interface: cenário fixo</FONT>>];',
+    '<FONT POINT-SIZE="9">lê argumentos, escolhe cenário ou menu</FONT>>];',
     '"composicao.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>composicao.py</B><BR/>'
     '<FONT POINT-SIZE="9">raiz de composição</FONT>>];',
+    _pasta("entrada", CORES["entrada"], ["cenario (dados fixos)", "menu (terminal)"]),
     _pasta("infraestrutura", CORES["importacao"],
-           ["leitores, importadores", "exportacao", "repositorios_memoria", "repositorios_sqlite"]),
-    _pasta("aplicacao", CORES["servico"], ["casos_de_uso/", "portas (contratos de saída)", "relatorio"]),
-    _pasta("dominio", CORES["lancamento"], ["entidades e regras", "estratégias (Strategy)", "conciliador, extrato",
-                                             "repositorios (contratos)"]),
+           ["leitores, importadores, exportacao", "repositorios_memoria / _sqlite", "barramento_em_memoria",
+            "auditoria, notificacao"]),
+    _pasta("aplicacao", CORES["servico"], ["casos_de_uso/", "manipuladores", "portas (contratos de saída)",
+                                           "relatorio"]),
+    _pasta("dominio", CORES["lancamento"], ["entidades e regras", "estratégias (Strategy)", "eventos, orcamento",
+                                             "classificacao (Chain)", "repositorios (contratos)"]),
+    dependencia("main.py", "entrada"),
     dependencia("main.py", "composicao.py", "monta"),
-    dependencia("main.py", "dominio", "tipos de entrada\\n(Banco, Pix...)"),
+    dependencia("entrada", "composicao.py", "recebe a\\nAplicacao"),
+    dependencia("entrada", "aplicacao", "chama os\\ncasos de uso"),
+    dependencia("entrada", "dominio", "tipos\\n(Banco, Pix...)"),
     dependencia("composicao.py", "infraestrutura"),
     dependencia("composicao.py", "aplicacao"),
     dependencia("infraestrutura", "aplicacao", "implementa\\nas portas"),
     dependencia("infraestrutura", "dominio", "implementa os\\nrepositórios"),
     dependencia("aplicacao", "dominio"),
-    '{ rank=same; "main.py"; "composicao.py"; }',
-], rankdir="TB", extra=", nodesep=0.5, ranksep=0.45")
+    '{ rank=same; "main.py"; }',
+    '{ rank=same; "entrada"; "composicao.py"; }',
+], rankdir="TB", extra=", nodesep=0.45, ranksep=0.45")
+
+# ------------------------------------------------------------------ 15. eventos e barramento
+diagrama("15_eventos", "15. Eventos e barramento: quem publica não conhece quem reage", [
+    classe("Casos de uso", "servico", estereotipo="publicam depois de guardar", referencia=True),
+    classe("LancamentoRegistrado", "evento", ["+ lancamento_id, conta_id", "+ tipo, e_despesa", "+ valor, data",
+                                              "+ categoria, descricao"], ["+ de(lancamento)"],
+           estereotipo="evento · frozen"),
+    classe("LancamentoReclassificado", "evento", ["+ lancamento_id, e_despesa", "+ valor, data",
+                                                  "+ categoria_anterior, categoria_nova"],
+           estereotipo="evento · frozen"),
+    classe("ExtratoConciliado", "evento", ["+ conta_id, banco, inicio, fim", "+ status, contagens"],
+           estereotipo="evento · frozen"),
+    classe("BarramentoEventos", "evento", [], ["+ inscrever(tipo, manipulador)", "+ publicar(evento)"],
+           abstrata=True, estereotipo="porta · aplicação"),
+    classe("BarramentoEmMemoria", "evento", ["- manipuladores: dict[type, list]", "- ao_falhar: função | None"],
+           ["+ publicar(evento)  «isola a falha»"], estereotipo="infraestrutura"),
+    classe("Manipulador", "servico", [], ["+ __call__(evento)"], estereotipo="função ou objeto"),
+    dependencia("Casos de uso", "LancamentoRegistrado", "cria"),
+    dependencia("Casos de uso", "LancamentoReclassificado", "cria"),
+    dependencia("Casos de uso", "ExtratoConciliado", "cria"),
+    dependencia("Casos de uso", "BarramentoEventos", "publicar"),
+    implementa("BarramentoEmMemoria", "BarramentoEventos"),
+    agregacao("BarramentoEmMemoria", "Manipulador", "*", "por tipo\\nde evento"),
+], rankdir="LR", extra=", nodesep=0.25, ranksep=0.5")
+
+# ------------------------------------------------------------------ 16. manipuladores
+diagrama("16_manipuladores", "16. Manipuladores e as portas que eles usam", [
+    classe("Manipulador", "servico", estereotipo="função ou objeto", referencia=True),
+    classe("RegistrarAuditoria", "servico", [], ["+ __call__(evento)"], estereotipo="manipulador · 3 eventos"),
+    classe("AlertarOrcamentoEstourado", "servico", ["- orcamentos: dict"], ["+ __call__(evento)"],
+           estereotipo="manipulador · 2 eventos"),
+    classe("Orcamento", "lancamento", ["+ categoria", "+ limite_mensal"], ["+ foi_estourado_por(valor, gasto)"],
+           estereotipo="domínio"),
+    classe("RegistroAuditoria", "consolidacao", [], ["+ registrar(entrada)", "+ entradas()"], abstrata=True,
+           estereotipo="porta · aplicação"),
+    classe("Notificador", "consolidacao", [], ["+ notificar(mensagem)"], abstrata=True,
+           estereotipo="porta · aplicação"),
+    classe("RegistroAuditoriaMemoria", "consolidacao"),
+    classe("RegistroAuditoriaSQLite", "consolidacao"),
+    classe("NotificadorTerminal", "consolidacao"),
+    classe("RepositorioLancamento", "repositorio", estereotipo="contrato · domínio", referencia=True, abstrata=True),
+    # De cima para baixo: o papel, os manipuladores, o que eles usam, as implementações.
+    # As setas de "implementa" e "herda" apontam para cima, por isso são escritas ao contrário (dir=back).
+    *[f'"Manipulador" -> "{m}" [dir=back, arrowtail=empty, style=dashed, arrowsize=1.1];'
+      for m in ("RegistrarAuditoria", "AlertarOrcamentoEstourado")],
+    agregacao("RegistrarAuditoria", "RegistroAuditoria", "1"),
+    agregacao("AlertarOrcamentoEstourado", "Orcamento", "*"),
+    agregacao("AlertarOrcamentoEstourado", "Notificador", "1"),
+    agregacao("AlertarOrcamentoEstourado", "RepositorioLancamento", "1", "soma o mês"),
+    *[f'"{mae}" -> "{filha}" [dir=back, arrowtail=empty, arrowsize=1.1];' for mae, filha in (
+        ("RegistroAuditoria", "RegistroAuditoriaMemoria"), ("RegistroAuditoria", "RegistroAuditoriaSQLite"),
+        ("Notificador", "NotificadorTerminal"))],
+], rankdir="TB", extra=", nodesep=0.2, ranksep=0.4")
+
+# ------------------------------------------------------------------ 17. classificação (Chain of Responsibility)
+diagrama("17_classificacao", "17. Classificação do extrato (Chain of Responsibility)", [
+    classe("RegraDeClassificacao", "estrategia", ["+ nome: str", "- _proxima: RegraDeClassificacao"],
+           ["+ encadear(proxima)", "+ classificar(item): Classificacao", "# _tentar(item): str | None  «abstract»"],
+           abstrata=True),
+    classe("PorHistorico", "estrategia", [], ["# _tentar(item)"]),
+    classe("PorPalavraChave", "estrategia", ["- regras: palavra → categoria"], ["# _tentar(item)"]),
+    classe("CategoriaProvisoria", "estrategia", [], ["# _tentar(item): \"A Classificar\""]),
+    classe("Classificacao", "estrategia", ["+ categoria: str", "+ regra: str"], estereotipo="dataclass"),
+    classe("LancarPendenciasDoExtrato", "servico", estereotipo="caso de uso", referencia=True),
+    classe("RepositorioLancamento", "repositorio", estereotipo="contrato · domínio", referencia=True, abstrata=True),
+    heranca("PorHistorico", "RegraDeClassificacao"),
+    heranca("PorPalavraChave", "RegraDeClassificacao"),
+    heranca("CategoriaProvisoria", "RegraDeClassificacao"),
+    '"RegraDeClassificacao" -> "RegraDeClassificacao" [arrowhead=vee, headlabel="0..1", label="próxima"];',
+    agregacao("PorHistorico", "RepositorioLancamento", "1", "o que você\\njá decidiu"),
+    dependencia("RegraDeClassificacao", "Classificacao", "cria"),
+    agregacao("LancarPendenciasDoExtrato", "RegraDeClassificacao", "1", "primeiro elo\\n(injetado)"),
+], rankdir="BT", extra=", nodesep=0.3")
 
 # ------------------------------------------------------------------ legenda
 ESTILOS = [

@@ -1,0 +1,22 @@
+digraph "17. Classificação do extrato (Chain of Responsibility)" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="17. Classificação do extrato (Chain of Responsibility)",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.3];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "RegraDeClassificacao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B><I>RegraDeClassificacao</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ nome: str&#160;&#160;<BR ALIGN="LEFT"/>- _proxima: RegraDeClassificacao&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ encadear(proxima)&#160;&#160;<BR ALIGN="LEFT"/>+ classificar(item): Classificacao&#160;&#160;<BR ALIGN="LEFT"/># _tentar(item): str | None  «abstract»&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "PorHistorico" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>PorHistorico</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5"># _tentar(item)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "PorPalavraChave" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>PorPalavraChave</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- regras: palavra → categoria&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5"># _tentar(item)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "CategoriaProvisoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><B>CategoriaProvisoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5"># _tentar(item): &quot;A Classificar&quot;&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Classificacao" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#FCE4EC" CELLPADDING="5"><FONT POINT-SIZE="9">«dataclass»</FONT><BR/><B>Classificacao</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ categoria: str&#160;&#160;<BR ALIGN="LEFT"/>+ regra: str&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "LancarPendenciasDoExtrato" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E8EAF6" CELLPADDING="5"><FONT POINT-SIZE="9">«caso de uso»</FONT><BR/><B>LancarPendenciasDoExtrato</B></TD></TR></TABLE>>];
+    "RepositorioLancamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><FONT POINT-SIZE="9">«contrato · domínio»</FONT><BR/><B><I>RepositorioLancamento</I></B></TD></TR></TABLE>>];
+    "PorHistorico" -> "RegraDeClassificacao" [arrowhead=empty, arrowsize=1.1];
+    "PorPalavraChave" -> "RegraDeClassificacao" [arrowhead=empty, arrowsize=1.1];
+    "CategoriaProvisoria" -> "RegraDeClassificacao" [arrowhead=empty, arrowsize=1.1];
+    "RegraDeClassificacao" -> "RegraDeClassificacao" [arrowhead=vee, headlabel="0..1", label="próxima"];
+    "PorHistorico" -> "RepositorioLancamento" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label="o que você\njá decidiu"];
+    "RegraDeClassificacao" -> "Classificacao" [arrowhead=vee, style=dashed, label="cria"];
+    "LancarPendenciasDoExtrato" -> "RegraDeClassificacao" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label="primeiro elo\n(injetado)"];
+
+}

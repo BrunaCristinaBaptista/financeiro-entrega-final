@@ -14,11 +14,17 @@ Decisões de mapeamento:
   própria no sistema, e a descrição da categoria não é persistida.
 - O lançamento aponta para a conta pelo id. Quem sabe reconstituir uma Conta é o
   repositório de contas, por isso ele chega por injeção.
+- Entrega final: os repositórios não confirmam (COMMIT) sozinhos; gravam dentro
+  de uma TransacaoSQLite. Se um caso de uso abriu uma transação maior, a gravação
+  entra nela, e só o fim da transação de fora confirma tudo junto.
 """
 import sqlite3
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional
+from types import TracebackType
+from typing import List, Optional, Type
+
+from financeiro.aplicacao.portas import Transacao
 
 from financeiro.dominio.categoria import Categoria
 from financeiro.dominio.conta import CarteiraFisica, Conta, ContaBancaria
@@ -84,6 +90,32 @@ def criar_esquema(conexao: sqlite3.Connection) -> None:
     conexao.executescript(ESQUEMA)
 
 
+class TransacaoSQLite(Transacao):
+    """Tudo-ou-nada sobre UMA conexão, com aninhamento.
+
+    Cada `with` aumenta a profundidade; só quando o mais de fora termina é que
+    se faz COMMIT (deu tudo certo) ou ROLLBACK (alguma exceção escapou).
+    """
+
+    def __init__(self, conexao: sqlite3.Connection) -> None:
+        self._conexao = conexao
+        self._profundidade = 0
+
+    def __enter__(self) -> "TransacaoSQLite":
+        self._profundidade += 1
+        return self
+
+    def __exit__(self, tipo: Optional[Type[BaseException]], erro: Optional[BaseException],
+                 rastro: Optional[TracebackType]) -> None:
+        self._profundidade -= 1
+        if self._profundidade > 0:
+            return  # ainda dentro de uma transação maior: quem decide é ela
+        if tipo is None:
+            self._conexao.commit()
+        else:
+            self._conexao.rollback()
+
+
 def _texto(valor: Optional[Decimal]) -> Optional[str]:
     return None if valor is None else str(valor)
 
@@ -104,13 +136,14 @@ class RepositorioContaSQLite(RepositorioConta):
 
     _COLUNAS = "id, tipo, nome, instituicao, agencia, numero_conta, saldo"
 
-    def __init__(self, conexao: sqlite3.Connection) -> None:
+    def __init__(self, conexao: sqlite3.Connection, transacao: Optional[TransacaoSQLite] = None) -> None:
         self._conexao = conexao
+        self._transacao = transacao or TransacaoSQLite(conexao)
 
     def adicionar(self, conta: Conta) -> None:
         if conta.id is not None:
             raise ValueError("A conta já possui identidade.")
-        with self._conexao:
+        with self._transacao:
             cursor = self._conexao.execute(
                 "INSERT INTO conta (tipo, nome, instituicao, agencia, numero_conta, saldo) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
@@ -131,7 +164,7 @@ class RepositorioContaSQLite(RepositorioConta):
         return [self._reconstituir(linha) for linha in linhas]
 
     def atualizar(self, conta: Conta) -> None:
-        with self._conexao:
+        with self._transacao:
             cursor = self._conexao.execute(
                 "UPDATE conta SET tipo = ?, nome = ?, instituicao = ?, agencia = ?, "
                 "numero_conta = ?, saldo = ? WHERE id = ?",
@@ -184,8 +217,10 @@ class RepositorioLancamentoSQLite(RepositorioLancamento):
         "ano_competencia, produto, rendimento, taxa_rendimento, saldo_atualizado"
     )
 
-    def __init__(self, conexao: sqlite3.Connection, repositorio_conta: RepositorioConta) -> None:
+    def __init__(self, conexao: sqlite3.Connection, repositorio_conta: RepositorioConta,
+                 transacao: Optional[TransacaoSQLite] = None) -> None:
         self._conexao = conexao
+        self._transacao = transacao or TransacaoSQLite(conexao)
         # O lançamento aponta para uma conta: quem sabe reconstituir uma Conta é o
         # repositório de contas, então ele chega por injeção.
         self._repositorio_conta = repositorio_conta
@@ -195,7 +230,7 @@ class RepositorioLancamentoSQLite(RepositorioLancamento):
         if lancamento.id is not None:
             raise ValueError("O lançamento já possui identidade.")
         colunas = self._COLUNAS.split(", ")[1:]
-        with self._conexao:
+        with self._transacao:
             cursor = self._conexao.execute(
                 f"INSERT INTO lancamento ({', '.join(colunas)}) VALUES ({', '.join('?' * len(colunas))})",
                 self._valores(lancamento),
@@ -216,7 +251,7 @@ class RepositorioLancamentoSQLite(RepositorioLancamento):
     def atualizar(self, lancamento: Lancamento) -> None:
         self._garantir_persistivel(lancamento)
         colunas = self._COLUNAS.split(", ")[1:]
-        with self._conexao:
+        with self._transacao:
             cursor = self._conexao.execute(
                 f"UPDATE lancamento SET {', '.join(c + ' = ?' for c in colunas)} WHERE id = ?",
                 (*self._valores(lancamento), lancamento.id),

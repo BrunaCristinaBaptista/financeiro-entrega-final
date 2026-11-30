@@ -6,6 +6,7 @@ somem quando o programa termina.
 from datetime import date
 from typing import Dict, List
 
+from financeiro.aplicacao.portas import Transacao
 from financeiro.dominio.conta import Conta
 from financeiro.dominio.lancamento import Lancamento
 from financeiro.dominio.repositorios import (
@@ -81,3 +82,18 @@ class RepositorioLancamentoMemoria(RepositorioLancamento):
     @staticmethod
     def _ordenados(lancamentos) -> List[Lancamento]:
         return sorted(lancamentos, key=lambda l: (l.data, l.id))
+
+
+class TransacaoMemoria(Transacao):
+    """Transação que não desfaz nada: em memória não há o que confirmar.
+
+    Limite consciente: se algo falhar no meio de um caso de uso, o que já foi
+    alterado nos objetos continua alterado. O SQLite é quem garante o tudo-ou-nada;
+    a versão em memória existe para testes rápidos e demonstrações.
+    """
+
+    def __enter__(self) -> "TransacaoMemoria":
+        return self
+
+    def __exit__(self, tipo, erro, rastro) -> None:
+        return None
