@@ -27,6 +27,7 @@ CORES = {
     "importacao": "#E0F2F1",
     "exportacao": "#FFF3E0",
     "servico": "#E8EAF6",
+    "repositorio": "#E3F2FD",
 }
 
 
@@ -276,32 +277,41 @@ diagrama("8_consolidacao", "8. Fechamento, conciliação e relatório", [
 
 # ------------------------------------------------------------------ 9. leitores
 diagrama("9_leitores", "9. Leitores de extrato (Simple Factory)", [
+    classe("FabricaLeitor", "importacao", [], ["+ criar_para(caminho): Leitor"], estereotipo="protocol · aplicação"),
+    classe("Leitor", "importacao", ["+ formato: str"], ["+ ler(caminho): list[dict]"], estereotipo="interface · aplicação"),
     classe("CriadorLeitor", "importacao", [], ["+ criar_para(caminho): Leitor"], estereotipo="factory"),
-    classe("Leitor", "importacao", ["+ formato: str"], ["+ ler(caminho): list[dict]"], estereotipo="interface"),
     classe("LeitorCSV", "importacao"),
     classe("LeitorJSON", "importacao"),
     classe("LeitorOFX", "importacao"),
+    implementa("CriadorLeitor", "FabricaLeitor"),
     implementa("LeitorCSV", "Leitor"),
     implementa("LeitorJSON", "Leitor"),
     implementa("LeitorOFX", "Leitor"),
     dependencia("CriadorLeitor", "Leitor", "cria pela\\nextensão"),
+    '{ rank=same; "FabricaLeitor"; "Leitor"; }',
 ])
 
 # ------------------------------------------------------------------ 10. importadores
 diagrama("10_importadores", "10. Importadores por banco (Simple Factory)", [
+    classe("FabricaImportador", "importacao", [], ["+ criar(banco): Importador"], estereotipo="protocol · aplicação"),
+    classe("Importador", "importacao", ["+ banco: Banco"], ["+ importar(registros): list[ItemExtrato]"],
+           estereotipo="interface · aplicação"),
     classe("CriadorImportador", "importacao", [], ["+ criar(banco): Importador"], estereotipo="factory"),
-    classe("Banco", "importacao", ["NUBANK", "BANCO_DO_BRASIL"], estereotipo="enum"),
-    classe("Importador", "importacao", ["+ banco: Banco", "+ campos_obrigatorios"],
-           ["+ importar(registros): list[ItemExtrato]", "# _data / _valor", "# _identificador / _descricao"],
+    classe("ImportadorPorCampos", "importacao", ["+ campos_obrigatorios"],
+           ["+ importar(registros)  «método-molde»", "# _data / _valor", "# _identificador / _descricao"],
            abstrata=True),
     classe("ImportadorNubank", "importacao"),
     classe("ImportadorBancoDoBrasil", "importacao"),
-    heranca("ImportadorNubank", "Importador"),
-    heranca("ImportadorBancoDoBrasil", "Importador"),
-    dependencia("CriadorImportador", "Importador", "cria pelo\\nbanco"),
-    dependencia("CriadorImportador", "Banco"),
-    classe("ItemExtrato", "consolidacao", estereotipo="dataclass", referencia=True),
+    implementa("CriadorImportador", "FabricaImportador"),
+    implementa("ImportadorPorCampos", "Importador"),
+    heranca("ImportadorNubank", "ImportadorPorCampos"),
+    heranca("ImportadorBancoDoBrasil", "ImportadorPorCampos"),
+    dependencia("CriadorImportador", "ImportadorPorCampos", "cria pelo\\nbanco"),
+    classe("ItemExtrato", "consolidacao", estereotipo="dataclass · domínio", referencia=True),
+    classe("Banco", "consolidacao", estereotipo="enum · domínio", referencia=True),
     dependencia("Importador", "ItemExtrato", "cria"),
+    dependencia("FabricaImportador", "Banco"),
+    '{ rank=same; "FabricaImportador"; "Importador"; }',
 ])
 
 # ------------------------------------------------------------------ 11. exportação
@@ -325,25 +335,76 @@ diagrama("11_exportacao", "11. Exportação do relatório (Factory Method)", [
     *[f'{{ rank=same; "Exportador{f}"; }}' for f in ("CSV",)],
 ], rankdir="RL", extra=", ranksep=0.3, nodesep=0.2")
 
-# ------------------------------------------------------------------ 12. serviço e raiz de composição
-diagrama("12_servico", "12. Serviço e raiz de composição (Injeção de Dependências)", [
-    classe("montar_aplicacao()", "servico", ["financeiro/app.py"],
-           ["escolhe as classes concretas", "e monta o ServicoImportacao"], estereotipo="raiz de composição"),
-    classe("ServicoImportacao", "servico", [],
-           ["+ importar_extrato(caminho, banco)", "+ conciliar(...)",
-            "+ gerar_relatorio(...)", "+ processar_mes(...)"]),
-    classe("CriadorLeitor", "importacao", estereotipo="factory", referencia=True),
-    classe("CriadorImportador", "importacao", estereotipo="factory", referencia=True),
-    classe("ExportadorRelatorio", "exportacao", referencia=True, abstrata=True),
-    classe("ConciliadorBancario", "consolidacao", referencia=True),
-    classe("RelatorioExtrato", "consolidacao", referencia=True),
-    dependencia("montar_aplicacao()", "ServicoImportacao", "cria e\\ninjeta"),
-    agregacao("ServicoImportacao", "CriadorLeitor", "", "injetado"),
-    agregacao("ServicoImportacao", "CriadorImportador", "", "injetado"),
-    agregacao("ServicoImportacao", "ExportadorRelatorio", "", "injetado"),
-    dependencia("ServicoImportacao", "ConciliadorBancario", "cria por\\nchamada"),
-    dependencia("ServicoImportacao", "RelatorioExtrato", "cria por\\nchamada"),
-], rankdir="LR", extra=", nodesep=0.25, ranksep=0.6")
+# ------------------------------------------------------------------ 12. repositórios
+diagrama("12_repositorios", "12. Repositórios: contratos no domínio, implementações na infraestrutura", [
+    classe("RepositorioConta", "repositorio", [],
+           ["+ adicionar(conta)", "+ obter(id): Conta", "+ listar(): list[Conta]", "+ atualizar(conta)"],
+           abstrata=True, estereotipo="contrato · domínio"),
+    classe("RepositorioLancamento", "repositorio", [],
+           ["+ adicionar(lancamento)", "+ obter(id): Lancamento", "+ listar()", "+ atualizar(lancamento)",
+            "+ listar_por_periodo(inicio, fim)", "+ listar_da_conta(conta_id, inicio, fim)",
+            "+ verificar_forma_pagamento(forma)", "+ verificar_rendimento(estrategia)"],
+           abstrata=True, estereotipo="contrato · domínio"),
+    classe("RepositorioContaMemoria", "repositorio", ["- dict[int, Conta]"]),
+    classe("RepositorioLancamentoMemoria", "repositorio", ["- dict[int, Lancamento]"]),
+    classe("RepositorioContaSQLite", "repositorio", ["- conexao"], ["- _reconstituir(linha)"]),
+    classe("RepositorioLancamentoSQLite", "repositorio", ["- conexao"], ["- _reconstituir(linha)"]),
+    heranca("RepositorioContaMemoria", "RepositorioConta"),
+    heranca("RepositorioContaSQLite", "RepositorioConta"),
+    heranca("RepositorioLancamentoMemoria", "RepositorioLancamento"),
+    heranca("RepositorioLancamentoSQLite", "RepositorioLancamento"),
+    agregacao("RepositorioLancamentoSQLite", "RepositorioConta", "1", "injetado:\\nreconstitui a conta"),
+], rankdir="BT", extra=", nodesep=0.25")
+
+# ------------------------------------------------------------------ 13. casos de uso
+_USO = "servico"
+diagrama("13_casos_de_uso", "13. Casos de uso e seus colaboradores", [
+    *[classe(n, _USO, [], ["+ executar(...)"]) for n in (
+        "CadastrarConta", "ListarContas", "RegistrarReceita", "RegistrarDespesa", "AplicarInvestimento",
+        "ReclassificarLancamento", "ImportarExtrato", "ConciliarExtrato", "LancarPendenciasDoExtrato",
+        "GerarRelatorioMensal")],
+    classe("RepositorioConta", "repositorio", estereotipo="contrato · domínio", referencia=True, abstrata=True),
+    classe("RepositorioLancamento", "repositorio", estereotipo="contrato · domínio", referencia=True, abstrata=True),
+    classe("FabricaLeitor", "importacao", estereotipo="porta · aplicação", referencia=True),
+    classe("FabricaImportador", "importacao", estereotipo="porta · aplicação", referencia=True),
+    classe("Exportador", "exportacao", estereotipo="porta · aplicação", referencia=True),
+    *[dependencia(u, "RepositorioConta") for u in (
+        "CadastrarConta", "ListarContas", "RegistrarReceita", "RegistrarDespesa", "AplicarInvestimento",
+        "ConciliarExtrato", "LancarPendenciasDoExtrato")],
+    *[dependencia(u, "RepositorioLancamento") for u in (
+        "RegistrarReceita", "RegistrarDespesa", "AplicarInvestimento", "ReclassificarLancamento",
+        "ConciliarExtrato", "LancarPendenciasDoExtrato", "GerarRelatorioMensal")],
+    dependencia("ImportarExtrato", "FabricaLeitor"),
+    dependencia("ImportarExtrato", "FabricaImportador"),
+    dependencia("ConciliarExtrato", "ImportarExtrato", "reaproveita"),
+    dependencia("GerarRelatorioMensal", "Exportador"),
+], rankdir="LR", extra=", nodesep=0.12, ranksep=1.1")
+
+# ------------------------------------------------------------------ 14. camadas
+def _pasta(nome, cor, modulos):
+    linhas = "".join(f'<TR><TD ALIGN="LEFT">{m}</TD></TR>' for m in modulos)
+    return (f'"{nome}" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" COLOR="#455A64">'
+            f'<TR><TD BGCOLOR="{cor}" CELLPADDING="5"><B>{nome}/</B></TD></TR>{linhas}</TABLE>>];')
+
+diagrama("14_camadas", "14. Camadas e regra de dependência (tudo aponta para dentro)", [
+    '"main.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>main.py</B><BR/>'
+    '<FONT POINT-SIZE="9">interface: cenário fixo</FONT>>];',
+    '"composicao.py" [shape=box, style="rounded,filled", fillcolor="#FAFAFA", label=<<B>composicao.py</B><BR/>'
+    '<FONT POINT-SIZE="9">raiz de composição</FONT>>];',
+    _pasta("infraestrutura", CORES["importacao"],
+           ["leitores, importadores", "exportacao", "repositorios_memoria", "repositorios_sqlite"]),
+    _pasta("aplicacao", CORES["servico"], ["casos_de_uso/", "portas (contratos de saída)", "relatorio"]),
+    _pasta("dominio", CORES["lancamento"], ["entidades e regras", "estratégias (Strategy)", "conciliador, extrato",
+                                             "repositorios (contratos)"]),
+    dependencia("main.py", "composicao.py", "monta"),
+    dependencia("main.py", "dominio", "tipos de entrada\\n(Banco, Pix...)"),
+    dependencia("composicao.py", "infraestrutura"),
+    dependencia("composicao.py", "aplicacao"),
+    dependencia("infraestrutura", "aplicacao", "implementa\\nas portas"),
+    dependencia("infraestrutura", "dominio", "implementa os\\nrepositórios"),
+    dependencia("aplicacao", "dominio"),
+    '{ rank=same; "main.py"; "composicao.py"; }',
+], rankdir="TB", extra=", nodesep=0.5, ranksep=0.45")
 
 # ------------------------------------------------------------------ legenda
 ESTILOS = [

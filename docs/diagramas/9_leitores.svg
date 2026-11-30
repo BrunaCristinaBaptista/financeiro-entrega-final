@@ -10,8 +10,30 @@
 <title>9. Leitores de extrato (Simple Factory)</title>
 <polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-225.4 452.4,-225.4 452.4,14.4 -14.4,14.4"/>
 <text text-anchor="middle" x="219" y="-194.2" font-family="Helvetica,sans-Serif" font-size="16.00">9. Leitores de extrato (Simple Factory)</text>
-<!-- CriadorLeitor -->
+<!-- FabricaLeitor -->
 <g id="node1" class="node">
+<title>FabricaLeitor</title>
+<polygon fill="#e0f2f1" stroke="transparent" points="1,-144.5 1,-173.5 161,-173.5 161,-144.5 1,-144.5"/>
+<text text-anchor="start" x="31.5" y="-162.3" font-family="Helvetica,sans-Serif" font-size="9.00">«protocol · aplicação»</text>
+<text text-anchor="start" x="43" y="-152.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">FabricaLeitor</text>
+<text text-anchor="start" x="6" y="-131.5" font-family="Helvetica,sans-Serif" font-size="10.00">+ criar_para(caminho): Leitor  </text>
+<polygon fill="#455a64" stroke="#455a64" points="0,-144.5 0,-144.5 162,-144.5 162,-144.5 0,-144.5"/>
+<polygon fill="none" stroke="#455a64" points="0,-122.5 0,-174.5 162,-174.5 162,-122.5 0,-122.5"/>
+</g>
+<!-- Leitor -->
+<g id="node2" class="node">
+<title>Leitor</title>
+<polygon fill="#e0f2f1" stroke="transparent" points="215,-154.5 215,-183.5 352,-183.5 352,-154.5 215,-154.5"/>
+<text text-anchor="start" x="232.5" y="-172.3" font-family="Helvetica,sans-Serif" font-size="9.00">«interface · aplicação»</text>
+<text text-anchor="start" x="266.5" y="-162.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">Leitor</text>
+<text text-anchor="start" x="220" y="-141.5" font-family="Helvetica,sans-Serif" font-size="10.00">+ formato: str  </text>
+<text text-anchor="start" x="220" y="-120.5" font-family="Helvetica,sans-Serif" font-size="10.00">+ ler(caminho): list[dict]  </text>
+<polygon fill="#455a64" stroke="#455a64" points="214,-154.5 214,-154.5 353,-154.5 353,-154.5 214,-154.5"/>
+<polygon fill="#455a64" stroke="#455a64" points="214,-133.5 214,-133.5 353,-133.5 353,-133.5 214,-133.5"/>
+<polygon fill="none" stroke="#455a64" points="213.5,-112 213.5,-185 352.5,-185 352.5,-112 213.5,-112"/>
+</g>
+<!-- CriadorLeitor -->
+<g id="node3" class="node">
 <title>CriadorLeitor</title>
 <polygon fill="#e0f2f1" stroke="transparent" points="1,-22 1,-51 161,-51 161,-22 1,-22"/>
 <text text-anchor="start" x="59.5" y="-39.8" font-family="Helvetica,sans-Serif" font-size="9.00">«factory»</text>
@@ -20,64 +42,58 @@
 <polygon fill="#455a64" stroke="#455a64" points="0,-22 0,-22 162,-22 162,-22 0,-22"/>
 <polygon fill="none" stroke="#455a64" points="0,0 0,-52 162,-52 162,0 0,0"/>
 </g>
-<!-- Leitor -->
-<g id="node2" class="node">
-<title>Leitor</title>
-<polygon fill="#e0f2f1" stroke="transparent" points="196,-154.5 196,-183.5 333,-183.5 333,-154.5 196,-154.5"/>
-<text text-anchor="start" x="239" y="-172.3" font-family="Helvetica,sans-Serif" font-size="9.00">«interface»</text>
-<text text-anchor="start" x="247.5" y="-162.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">Leitor</text>
-<text text-anchor="start" x="201" y="-141.5" font-family="Helvetica,sans-Serif" font-size="10.00">+ formato: str  </text>
-<text text-anchor="start" x="201" y="-120.5" font-family="Helvetica,sans-Serif" font-size="10.00">+ ler(caminho): list[dict]  </text>
-<polygon fill="#455a64" stroke="#455a64" points="195,-154.5 195,-154.5 334,-154.5 334,-154.5 195,-154.5"/>
-<polygon fill="#455a64" stroke="#455a64" points="195,-133.5 195,-133.5 334,-133.5 334,-133.5 195,-133.5"/>
-<polygon fill="none" stroke="#455a64" points="194.5,-112 194.5,-185 333.5,-185 333.5,-112 194.5,-112"/>
+<!-- CriadorLeitor&#45;&gt;FabricaLeitor -->
+<g id="edge1" class="edge">
+<title>CriadorLeitor&#45;&gt;FabricaLeitor</title>
+<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M81,-52.26C81,-69.29 81,-92.03 81,-111.02"/>
+<polygon fill="none" stroke="#455a64" points="77.15,-111.27 81,-122.27 84.85,-111.27 77.15,-111.27"/>
 </g>
 <!-- CriadorLeitor&#45;&gt;Leitor -->
-<g id="edge4" class="edge">
+<g id="edge5" class="edge">
 <title>CriadorLeitor&#45;&gt;Leitor</title>
-<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M119.36,-52.26C143.1,-67.89 174.14,-88.33 201.38,-106.26"/>
-<polygon fill="#455a64" stroke="#455a64" points="210.07,-111.99 199.24,-110.25 205.9,-109.24 201.72,-106.49 201.72,-106.49 201.72,-106.49 205.9,-109.24 204.19,-102.73 210.07,-111.99 210.07,-111.99"/>
-<text text-anchor="middle" x="198.5" y="-84.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#37474f">cria pela</text>
-<text text-anchor="middle" x="198.5" y="-74.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#37474f">extensão</text>
+<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M123.35,-52.26C149.77,-68.03 184.4,-88.68 214.65,-106.73"/>
+<polygon fill="#455a64" stroke="#455a64" points="223.47,-111.99 212.58,-110.73 219.18,-109.43 214.88,-106.87 214.88,-106.87 214.88,-106.87 219.18,-109.43 217.19,-103 223.47,-111.99 223.47,-111.99"/>
+<text text-anchor="middle" x="209.5" y="-84.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#37474f">cria pela</text>
+<text text-anchor="middle" x="209.5" y="-74.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#37474f">extensão</text>
 </g>
 <!-- LeitorCSV -->
-<g id="node3" class="node">
+<g id="node4" class="node">
 <title>LeitorCSV</title>
 <polygon fill="#e0f2f1" stroke="transparent" points="185,-15 185,-36 251,-36 251,-15 185,-15"/>
 <text text-anchor="start" x="190" y="-24" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">LeitorCSV</text>
 <polygon fill="none" stroke="#455a64" points="184,-14.5 184,-37.5 252,-37.5 252,-14.5 184,-14.5"/>
 </g>
 <!-- LeitorCSV&#45;&gt;Leitor -->
-<g id="edge1" class="edge">
+<g id="edge2" class="edge">
 <title>LeitorCSV&#45;&gt;Leitor</title>
-<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M222.08,-37.69C227.54,-51.98 237.54,-78.19 246.41,-101.42"/>
-<polygon fill="none" stroke="#455a64" points="242.86,-102.93 250.38,-111.83 250.06,-100.18 242.86,-102.93"/>
+<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M223.77,-37.69C231.54,-52.11 245.87,-78.66 258.48,-102.05"/>
+<polygon fill="none" stroke="#455a64" points="255.15,-103.98 263.76,-111.83 261.93,-100.32 255.15,-103.98"/>
 </g>
 <!-- LeitorJSON -->
-<g id="node4" class="node">
+<g id="node5" class="node">
 <title>LeitorJSON</title>
 <polygon fill="#e0f2f1" stroke="transparent" points="276,-15 276,-36 347,-36 347,-15 276,-15"/>
 <text text-anchor="start" x="281" y="-24" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">LeitorJSON</text>
 <polygon fill="none" stroke="#455a64" points="274.5,-14.5 274.5,-37.5 347.5,-37.5 347.5,-14.5 274.5,-14.5"/>
 </g>
 <!-- LeitorJSON&#45;&gt;Leitor -->
-<g id="edge2" class="edge">
+<g id="edge3" class="edge">
 <title>LeitorJSON&#45;&gt;Leitor</title>
-<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M306.83,-37.69C301.26,-51.98 291.03,-78.19 281.97,-101.42"/>
-<polygon fill="none" stroke="#455a64" points="278.32,-100.19 277.91,-111.83 285.5,-102.98 278.32,-100.19"/>
+<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M308.52,-37.69C305.21,-51.91 299.16,-77.95 293.78,-101.11"/>
+<polygon fill="none" stroke="#455a64" points="290.03,-100.25 291.29,-111.83 297.53,-101.99 290.03,-100.25"/>
 </g>
 <!-- LeitorOFX -->
-<g id="node5" class="node">
+<g id="node6" class="node">
 <title>LeitorOFX</title>
 <polygon fill="#e0f2f1" stroke="transparent" points="371,-15 371,-36 437,-36 437,-15 371,-15"/>
 <text text-anchor="start" x="376" y="-24" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">LeitorOFX</text>
 <polygon fill="none" stroke="#455a64" points="370,-14.5 370,-37.5 438,-37.5 438,-14.5 370,-14.5"/>
 </g>
 <!-- LeitorOFX&#45;&gt;Leitor -->
-<g id="edge3" class="edge">
+<g id="edge4" class="edge">
 <title>LeitorOFX&#45;&gt;Leitor</title>
-<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M391.58,-37.69C374.23,-52.62 341.75,-80.58 313.91,-104.54"/>
-<polygon fill="none" stroke="#455a64" points="311.26,-101.74 305.44,-111.83 316.29,-107.57 311.26,-101.74"/>
+<path fill="none" stroke="#455a64" stroke-dasharray="5,2" d="M393.26,-37.69C378.4,-52.49 350.68,-80.1 326.76,-103.92"/>
+<polygon fill="none" stroke="#455a64" points="323.89,-101.34 318.82,-111.83 329.33,-106.8 323.89,-101.34"/>
 </g>
 </g>
 </svg>

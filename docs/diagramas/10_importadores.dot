@@ -4,16 +4,21 @@ digraph "10. Importadores por banco (Simple Factory)" {
     node  [shape=plain, fontname="Helvetica", fontsize=10];
     edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
            labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "FabricaImportador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«protocol · aplicação»</FONT><BR/><B>FabricaImportador</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar(banco): Importador&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "Importador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«interface · aplicação»</FONT><BR/><B>Importador</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ banco: Banco&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ importar(registros): list[ItemExtrato]&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
     "CriadorImportador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«factory»</FONT><BR/><B>CriadorImportador</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ criar(banco): Importador&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
-    "Banco" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><FONT POINT-SIZE="9">«enum»</FONT><BR/><B>Banco</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">NUBANK&#160;&#160;<BR ALIGN="LEFT"/>BANCO_DO_BRASIL&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
-    "Importador" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B><I>Importador</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ banco: Banco&#160;&#160;<BR ALIGN="LEFT"/>+ campos_obrigatorios&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ importar(registros): list[ItemExtrato]&#160;&#160;<BR ALIGN="LEFT"/># _data / _valor&#160;&#160;<BR ALIGN="LEFT"/># _identificador / _descricao&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "ImportadorPorCampos" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B><I>ImportadorPorCampos</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ campos_obrigatorios&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ importar(registros)  «método-molde»&#160;&#160;<BR ALIGN="LEFT"/># _data / _valor&#160;&#160;<BR ALIGN="LEFT"/># _identificador / _descricao&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
     "ImportadorNubank" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>ImportadorNubank</B></TD></TR></TABLE>>];
     "ImportadorBancoDoBrasil" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E0F2F1" CELLPADDING="5"><B>ImportadorBancoDoBrasil</B></TD></TR></TABLE>>];
-    "ImportadorNubank" -> "Importador" [arrowhead=empty, arrowsize=1.1];
-    "ImportadorBancoDoBrasil" -> "Importador" [arrowhead=empty, arrowsize=1.1];
-    "CriadorImportador" -> "Importador" [arrowhead=vee, style=dashed, label="cria pelo\nbanco"];
-    "CriadorImportador" -> "Banco" [arrowhead=vee, style=dashed, label=""];
-    "ItemExtrato" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><FONT POINT-SIZE="9">«dataclass»</FONT><BR/><B>ItemExtrato</B></TD></TR></TABLE>>];
+    "CriadorImportador" -> "FabricaImportador" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "ImportadorPorCampos" -> "Importador" [arrowhead=empty, style=dashed, arrowsize=1.1];
+    "ImportadorNubank" -> "ImportadorPorCampos" [arrowhead=empty, arrowsize=1.1];
+    "ImportadorBancoDoBrasil" -> "ImportadorPorCampos" [arrowhead=empty, arrowsize=1.1];
+    "CriadorImportador" -> "ImportadorPorCampos" [arrowhead=vee, style=dashed, label="cria pelo\nbanco"];
+    "ItemExtrato" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><FONT POINT-SIZE="9">«dataclass · domínio»</FONT><BR/><B>ItemExtrato</B></TD></TR></TABLE>>];
+    "Banco" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" STYLE="DASHED" COLOR="#455A64"><TR><TD BGCOLOR="#ECEFF1" CELLPADDING="5"><FONT POINT-SIZE="9">«enum · domínio»</FONT><BR/><B>Banco</B></TD></TR></TABLE>>];
     "Importador" -> "ItemExtrato" [arrowhead=vee, style=dashed, label="cria"];
+    "FabricaImportador" -> "Banco" [arrowhead=vee, style=dashed, label=""];
+    { rank=same; "FabricaImportador"; "Importador"; }
 
 }

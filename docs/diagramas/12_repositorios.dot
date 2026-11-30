@@ -1,0 +1,19 @@
+digraph "12. Repositórios: contratos no domínio, implementações na infraestrutura" {
+    graph [rankdir=BT, fontname="Helvetica", fontsize=16, labelloc=t, label="12. Repositórios: contratos no domínio, implementações na infraestrutura",
+           bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.55, splines=spline , nodesep=0.25];
+    node  [shape=plain, fontname="Helvetica", fontsize=10];
+    edge  [fontname="Helvetica", fontsize=9, color="#455A64", fontcolor="#37474F",
+           labeldistance=2.2, labelangle=35, labelfontsize=10, labelfontcolor="#B71C1C"];
+    "RepositorioConta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><FONT POINT-SIZE="9">«contrato · domínio»</FONT><BR/><B><I>RepositorioConta</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ adicionar(conta)&#160;&#160;<BR ALIGN="LEFT"/>+ obter(id): Conta&#160;&#160;<BR ALIGN="LEFT"/>+ listar(): list[Conta]&#160;&#160;<BR ALIGN="LEFT"/>+ atualizar(conta)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RepositorioLancamento" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><FONT POINT-SIZE="9">«contrato · domínio»</FONT><BR/><B><I>RepositorioLancamento</I></B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">+ adicionar(lancamento)&#160;&#160;<BR ALIGN="LEFT"/>+ obter(id): Lancamento&#160;&#160;<BR ALIGN="LEFT"/>+ listar()&#160;&#160;<BR ALIGN="LEFT"/>+ atualizar(lancamento)&#160;&#160;<BR ALIGN="LEFT"/>+ listar_por_periodo(inicio, fim)&#160;&#160;<BR ALIGN="LEFT"/>+ listar_da_conta(conta_id, inicio, fim)&#160;&#160;<BR ALIGN="LEFT"/>+ verificar_forma_pagamento(forma)&#160;&#160;<BR ALIGN="LEFT"/>+ verificar_rendimento(estrategia)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RepositorioContaMemoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><B>RepositorioContaMemoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- dict[int, Conta]&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RepositorioLancamentoMemoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><B>RepositorioLancamentoMemoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- dict[int, Lancamento]&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RepositorioContaSQLite" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><B>RepositorioContaSQLite</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- conexao&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- _reconstituir(linha)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RepositorioLancamentoSQLite" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0"  COLOR="#455A64"><TR><TD BGCOLOR="#E3F2FD" CELLPADDING="5"><B>RepositorioLancamentoSQLite</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- conexao&#160;&#160;<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="5">- _reconstituir(linha)&#160;&#160;<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+    "RepositorioContaMemoria" -> "RepositorioConta" [arrowhead=empty, arrowsize=1.1];
+    "RepositorioContaSQLite" -> "RepositorioConta" [arrowhead=empty, arrowsize=1.1];
+    "RepositorioLancamentoMemoria" -> "RepositorioLancamento" [arrowhead=empty, arrowsize=1.1];
+    "RepositorioLancamentoSQLite" -> "RepositorioLancamento" [arrowhead=empty, arrowsize=1.1];
+    "RepositorioLancamentoSQLite" -> "RepositorioConta" [dir=both, arrowtail=odiamond, arrowhead=none, headlabel="1", label="injetado:\nreconstitui a conta"];
+
+}
